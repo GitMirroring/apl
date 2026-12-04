@@ -379,6 +379,8 @@ dist_noinst_DATA = \
         Drop.tc                                       \
         Drop_with_axis.tc                             \
         DumpLoad.tc                                   \
+        DumpLoad_1.tc                                 \
+        DumpLoad_SI.tc                                \
         Each_dyadic.tc                                \
         Each_monadic.tc                               \
         Enclose.tc                                    \
@@ -458,6 +460,8 @@ dist_noinst_DATA = \
         Quad_AV.tc                                    \
         Quad_CR.tc                                    \
         Quad_CR10.tc                                  \
+        Quad_CR54.tc                                  \
+        Quad_CR55.tc                                  \
         Quad_CT.tc                                    \
         Quad_DL.tc                                    \
         Quad_DLX.tc                                   \

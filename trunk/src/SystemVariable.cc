@@ -499,7 +499,11 @@ Quad_L::Quad_L()
 void
 Quad_L::assign(Value_P B, bool clone, const char * loc)
 {
-StateIndicator * si = Workspace::SI_top_fun();
+   // the same )SI entry as get_apl_value(): the newest failed entry, which
+   // may also be an immediate execution line or a ⍎ (and not a suspended
+   // function below them)
+   //
+StateIndicator * si = Workspace::SI_top_error(true);
    if (si == 0)   return;
 
    // ignore assignments if error was SYNTAX ERROR or VALUE ERROR
@@ -516,7 +520,7 @@ SystemVariable::lrx_assign_ignored(char which)
    // StateIndicator::set_L(), set_R(), and set_X(), which do nothing if the
    // failed function has no left argument (or axis), Bugs39 #95
    //
-StateIndicator * si = Workspace::SI_top_fun();
+StateIndicator * si = Workspace::SI_top_error(true);
    if (si == 0)   return true;
    if (StateIndicator::get_error(si).is_syntax_or_value_error())   return true;
    return !si->has_LRX(which);
@@ -1026,7 +1030,11 @@ Quad_R::Quad_R()
 void
 Quad_R::assign(Value_P B, bool clone, const char * loc)
 {
-StateIndicator * si = Workspace::SI_top_fun();
+   // the same )SI entry as get_apl_value(): the newest failed entry, which
+   // may also be an immediate execution line or a ⍎ (and not a suspended
+   // function below them)
+   //
+StateIndicator * si = Workspace::SI_top_error(true);
    if (si == 0)   return;
 
    // ignore assignments if error was SYNTAX ERROR or VALUE ERROR
@@ -1577,7 +1585,11 @@ Quad_X::Quad_X()
 void
 Quad_X::assign(Value_P B, bool clone, const char * loc)
 {
-StateIndicator * si = Workspace::SI_top_fun();
+   // the same )SI entry as get_apl_value(): the newest failed entry, which
+   // may also be an immediate execution line or a ⍎ (and not a suspended
+   // function below them)
+   //
+StateIndicator * si = Workspace::SI_top_error(true);
    if (si == 0)   return;
 
    // ignore assignments if error was SYNTAX ERROR or VALUE ERROR

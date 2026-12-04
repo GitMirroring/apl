@@ -756,7 +756,41 @@ Error::throw_symbol_error(const UCS_string & sym_name, const char * loc)
         char extra[20] = { 0 };
         if (sym_name.size() == 1 && sym_name[0] >= 0x80)
            SPRINTF(extra, " (U+%4.4X)", sym_name[0]);
-        MORE_ERROR() << "Offending symbol: " << sym_name << extra;
+
+        // ⍵ or ⍺ in a lambda that has no such argument, e.g. {⍎'G ⍵'}: the
+        // arguments of a lambda are only those in its body (not in a
+        // string for ⍎). Explain that instead of the plain symbol.
+        //
+        const char * lambda_problem = 0;
+        if (sym_name.size() == 1 &&
+            (sym_name[0] == UNI_OMEGA || sym_name[0] == UNI_ALPHA))
+           {
+             for (const StateIndicator * si = Workspace::SI_top(); si;
+                  si = si->get_parent())
+                 {
+                   if (si->get_parse_mode() != PM_FUNCTION)   continue;
+                   const UserFunction * ufun =
+                         si->get_executable()->get_exec_ufun();
+                   if (ufun == 0 || !ufun->is_lambda() || ufun->is_macro())
+                      break;   // the nearest function is not a lambda
+
+                   const UserFunction_header & header = ufun->get_header();
+                   const bool missing = sym_name[0] == UNI_OMEGA
+                                      ? header.B() == 0 : header.A() == 0;
+                   if (missing)   MORE_ERROR() << sym_name
+                         << " is not an argument of the "
+                         << (header.B() == 0 ? "niladic" :
+                             header.A() == 0 ? "monadic" : "dyadic")
+                         << " lambda " << ufun->get_name() << " ("
+                         << sym_name << " does not occur in its body, and "
+                         << "a string for ⍎ does not count)";
+                   lambda_problem = missing ? "yes" : 0;
+                   break;
+                 }
+           }
+
+        if (!lambda_problem)
+           MORE_ERROR() << "Offending symbol: " << sym_name << extra;
       }
 
    Log(LOG_verbose_error)     BACKTRACE

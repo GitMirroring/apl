@@ -44,6 +44,7 @@ class StateIndicator
 {
    friend class XML_Loading_Archive;
    friend class XML_Saving_Archive;
+   friend class Quad_CR;               // 54 ⎕CR
 
 public:
    /// display \b B like the result of a statement (the print length limit
@@ -316,6 +317,10 @@ protected:
 
    /// see set_void_on_orphan_branch()
    bool void_on_orphan_branch = false;
+
+   /// true if the next run() shall throw the error of this )SI entry
+   /// (the top entry restored by 55 ⎕CR, so that it is suspended again)
+   bool rethrow_error = false;
 
    /// The nesting level (of sub-executions)
    const SI_level level;

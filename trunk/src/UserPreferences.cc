@@ -20,6 +20,8 @@
 
 /** @file **/
 
+#include <algorithm>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -287,7 +289,8 @@ UserPreferences::usage(const char * prog)
 "    --TL file ...        run the testcases listed in each file (one per\n"
 "                         line, like -T; empty lines and lines starting with\n"
 "                         # or ⍝ are ignored), or in file/zzzz_selection if\n"
-"                         file is a directory (a test suite). The files end\n"
+"                         file is a directory (a test suite; its .tc files\n"
+"                         that are not listed are reported). The files end\n"
 "                         at the next option or --\n"
 #ifndef WINDOWS
 "    -u UID               run as user UID (root only)\n"
@@ -642,6 +645,9 @@ protected:
 /// it as file \b zzzz_selection. Names in the test list are relative to the
 /// directory of the test list file. Empty lines and lines starting with #
 /// or ⍝ are ignored, and so are leading and trailing blanks.
+/// For a test suite, the .tc files in its directory that are not listed (and
+/// are therefore not run) are reported, since a new testcase is easily
+/// forgotten in zzzz_selection.
 /// @param list_file  set to the name of the test list file that was read
 /// @return false if the test list file cannot be opened
 static bool
@@ -649,7 +655,8 @@ add_test_list(const char * list, UTF8_string & list_file)
 {
    list_file = UTF8_string(list);
 struct stat st;
-   if (stat(list, &st) == 0 && S_ISDIR(st.st_mode))   // a test suite
+const bool is_suite = stat(list, &st) == 0 && S_ISDIR(st.st_mode);
+   if (is_suite)   // a test suite
       {
         if (list_file.size() && list_file.back() != '/')   list_file << "/";
         list_file << "zzzz_selection";
@@ -665,6 +672,7 @@ UTF8_string dir;
    if (const char * slash = strrchr(list_file.c_str(), '/'))
       dir = UTF8_string(list_file.c_str(), slash + 1 - list_file.c_str());
 
+std::vector<std::string> listed;   // the testcase files in the test list
 std::string line;
 bool first_line = true;
    while (std::getline(test_list, line))
@@ -690,9 +698,38 @@ bool first_line = true;
         UTF8_string filename;
         if (line[0] != '/')   filename = dir;   // relative to the test list
         filename << UTF8_string(line.c_str());
+        listed.push_back(std::string(filename.c_str()));
         InputFile fam(filename, 0, true, true, false, no_LX);
         InputFile::files_todo.push_back(fam);
         InputFile::files_orig.push_back(fam);
+      }
+
+   // report the .tc files of a test suite that are not in its test list
+   //
+   if (is_suite)
+      {
+        std::vector<std::string> unlisted;
+        if (DIR * d = opendir(list))
+           {
+             while (const dirent * entry = readdir(d))
+                {
+                  const std::string name(entry->d_name);
+                  if (name.size() <= 3 ||
+                      name.compare(name.size() - 3, 3, ".tc"))   continue;
+                  const std::string filename =
+                                    std::string(dir.c_str()) + name;
+                  bool found = false;
+                  loop(l, listed.size())
+                      if (listed[l] == filename)   { found = true;   break; }
+                  if (!found)   unlisted.push_back(filename);
+                }
+             closedir(d);
+           }
+
+        std::sort(unlisted.begin(), unlisted.end());
+        loop(u, unlisted.size())
+           CERR << "NOTE: " << unlisted[u] << " is not in " << list_file
+                << " (inactive)" << endl;
       }
 
    return true;

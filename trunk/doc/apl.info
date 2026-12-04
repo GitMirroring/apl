@@ -16,9 +16,9 @@ File: apl.info,  Node: Top,  Next: Installing and Starting GNU APL,  Up: (dir)
 GNU APL Reference Manual
 ************************
 
-November 27, 2026.  This manual briefly documents GNU APL, an
-interpreter for APL as described in ISO standard 13751, aka.
-"Programming Language APL, Extended".
+December 4, 2026.  This manual briefly documents GNU APL, an interpreter
+for APL as described in ISO standard 13751, aka.  "Programming Language
+APL, Extended".
 
    This manual for GNU APL can be distributed under the terms of the GNU
 Free Documentation License, *Note Chapter 8.
@@ -574,6 +574,12 @@ GNU APL understands the following command line options:
      is run with:
 
           apl --TL my_suite
+
+     For a test suite directory, the testcase files (‘*.tc’) in the
+     directory that are not listed in its ‘zzzz_selection’ are not run.
+     They are reported when the test suite is started, e.g.:
+
+          NOTE: my_suite/Times.tc is not in my_suite/zzzz_selection (inactive)
 
      The test suites of GNU APL itself are the subdirectories of
      ‘src/testsuites’ (see the file README there).  Like ‘-T’, ‘--TL’
@@ -2542,6 +2548,12 @@ lambda is executed.  The valence of the lambda is determined as follows:
      monadic.
    • If neither ⍺ nor ⍵ is present then the lambda is niladic.
 
+   Only the ⍺ and ⍵ in the body of the lambda itself count, not those in
+a string that the lambda executes with ⍎.  For example, {⍎’G ⍵’} is
+niladic, so that {⍎’G ⍵’} 6 gives a VALUE ERROR for ⍵ (and )MORE says
+why).  Mentioning the argument in the body makes the lambda monadic (or
+dyadic), e.g.  {⍎’G ⍵’⊣⍵} 6.
+
    There is a noteworthy pitfall related to niladic named lambdas.
 Recalling to the fundamental APL evaluation rule:
 
@@ -2731,12 +2743,51 @@ File: apl.info,  Node: )DUMP Command,  Next: )DUMP-HTML Command,  Up: Commands )
 -------------------
 
 GNU APL has a command )DUMP that saves a workspace to disk, similar to
-the )OUT command.  The difference between them is the file format being
-produced.  While )OUT produces a file in IBM’s workspace interchange
-format (aka.  an .atf file), )DUMP produces a file in GNU APL’s script
+the )OUT and )SAVE commands.  The difference between them is the file
+format being produced.  While )OUT produces a file in IBM’s workspace
+interchange format (aka.  an .atf file) and )SAVE a file in GNU APL’s
+XML format (a .xml file), )DUMP produces a file in GNU APL’s script
 format (i.e.  readable APL statements).  Files written with )DUMP can be
 edited with normal text editors (vi, Emacs), read back with "apl -f", or
 made executable (see scripting).
+
+   A native function is written as A ⎕FX B with the library A that was
+used to create it, e.g.  0 0⍴’lib_file_io.so’ ⎕FX ’FILE_IO’.
+
+   A structured variable is written member by member (in the order of
+the member names), e.g.  PERSON.address.city←’Paris’.  Only a member
+that is an empty structured variable, or one with member names that are
+not APL names (e.g.  a key ’key.dot’ of an associative array), is
+written in one line, e.g.  PERSON.misc←38⎕CR 8.  A structured value that
+is an item of an array (e.g.  S in V←S T 5) is written as 38 ⎕CR of its
+member table, so that it is a structured value again after )LOAD.
+
+   Like )SAVE, )DUMP also saves the )SI (if any).  The )SI is written
+near the end of the file, after a comment like ⍝ )SI with 2 levels: 1
+immediate execution line (restored by 55 ⎕CR) and 1 function or ⍎ entry.
+Then follows one block for every immediate execution entry with function
+(or ⍎) entries above it, the oldest first.  A block consists of a
+structured variable ∆SI with members E0, E1, ...  (the 54 ⎕CR values of
+the immediate execution entry and of the function or ⍎ entries above it,
+the oldest first), the statement 55 ⎕CR ’∆SI’, and )ERASE ∆SI. If the
+name ∆SI is already used, then ∆SI_2, ∆SI_3, ...  is used instead.
+)LOAD then restores the )SI: every 55 ⎕CR ’∆SI’ statement is replaced by
+the immediate execution line in E0, so that the rest of that line (e.g.
+the 2× of 2×FOO 3) is executed when its functions return.  Immediate
+execution entries without function or ⍎ entries above them (e.g.  a
+failed 1÷0) are restored as well (as a block with only E0).  Since every
+block is self-contained, the blocks of the newer entries can be deleted
+from the file (which then has the same effect as → after )LOAD). )COPY
+and )PCOPY ignore the )SI. )DUMP (like )SAVE and )CONTINUE) is only
+allowed in immediate execution: ⍎’)DUMP ...’, ’...’ ⎕EA ’)DUMP ...’, and
+⎕EC ’)DUMP ...’ give a DOMAIN ERROR, since the statement that executes
+them is running and could not be restored by )LOAD. )DUMP-HTML does not
+save the )SI and is allowed in ⍎, ⎕EA, and ⎕EC. An immediate execution
+line whose entries cannot be restored is not saved, but a comment ⍝ not
+restored: followed by the line and the reason is written instead of its
+block.  The other lines are saved as usual.  If the )SI cannot be
+restored as a whole (which should not happen), then only the comment
+(with the reason) is written.
 
 
 File: apl.info,  Node: )DUMP-HTML Command,  Next: )COPY_ONCE Command,  Prev: )DUMP Command,  Up: Commands )COPY_ONCE )DUMP and DUMP-HTML
@@ -3891,6 +3942,22 @@ another structured variable is valid and concatenates the members:
            A.b.c ← C               ⍝ overwrite leaf A.b.c of A
            A.b.c.d.e
      leaf-cde
+
+   Internally, the members of a structured variable are stored in a hash
+table (an N×2 matrix of member names and values).  The same members can
+therefore be in different rows of that table, e.g.  when they were
+assigned in a different order.  Match (A≡B) and functions that compare
+nested items (like ⍳ or ∊) compare two structured values by their member
+names and the values of these members, regardless of where the members
+are in the table:
+
+           P.a←1 ◊ P.i←2
+           Q.i←2 ◊ Q.a←1
+           P≡Q
+     1
+
+   A structured value never matches a value that is not structured, even
+if the latter has the same rows.
 
    The file src/testcases/Structured_variable.tc contains the examples
 above (and more)
@@ -5735,6 +5802,115 @@ of ⎕CR:
                 53 ⎕CR 18 ⎕CR 'Hello'
           F7D18982
 
+   • A=54: store the )SI entry at level B (0 is the oldest entry) as a
+     structured variable into a new global variable ∆TMP_N and return
+     its name.  N is the smallest positive integer for which ∆TMP_N is
+     an unused name.  The members of the structured variable are named
+     after the data members of the C++ class StateIndicator: level, PC,
+     line, executable (parse_mode, text, and the function, if any),
+     current_stack (the state of the parser, including its tokens),
+     error (the error, if any, that has interrupted the entry), locals,
+     owns_lambda, safe_execution_depth, EB_B_failure,
+     void_on_orphan_branch, and fun_oper_cache.  The tokens of
+     current_stack and the derived functions in fun_oper_cache are
+     members T1, T2, ...  resp.  F1, F2, ...  (the oldest first).  A
+     derived function (e.g.  F¨) is described by its operator OPER, its
+     operands LO and RO (or LO_value and RO_value), and its axis AXIS
+     (if any), and wherever it is used (e.g.  in a token) also by the
+     owner_level of the )SI entry whose member Findex it is.  locals has
+     one member L1, L2, ...  for every local name of the entry (the
+     result, the arguments, and the local variables, but not the
+     labels): its name, its name class name_class (like ⎕NC), and its
+     value at the time when the entry was interrupted.  All member names
+     are therefore APL names, so that 10 ⎕CR (and )DUMP) can write the
+     variable member by member, e.g.  ∆TMP_1.locals.L3.value←20 30.  The
+     exact layout may change in future versions.  Variables ∆TMP_N are
+     not erased automatically.
+
+                ∇Z←FOO B;K
+          [1] K←B×10
+          [2] Z←K÷0
+          [3] ∇
+                FOO 2 3
+          DOMAIN ERROR
+          FOO[2]  Z←K÷0
+                    ^^
+                T←⍎54 ⎕CR 1
+                T.line
+          2
+                T.locals.L3.name
+          K
+                T.locals.L3.value
+          20 30
+
+   • A=55: the inverse of 54 ⎕CR: push the )SI entries in the variables
+     named in B (made by 54 ⎕CR, the oldest entry first) again.  B is a
+     variable name or a nested vector of names.  A variable with members
+     E1, E2, ...  En (as )DUMP writes them) stands for the entries in
+     these members (in this order), and an optional member E0 for the
+     entry before them.  Like a call of the function of the oldest
+     entry, the entries are pushed on top of the statement that calls 55
+     ⎕CR, but they continue where they were interrupted, and their local
+     names have the values that they had at that time.  The last entry
+     is suspended again by the error that has interrupted it (without
+     printing it again).  When the oldest entry returns (e.g.  after
+     →⎕LC), then its result is the result of 55 ⎕CR. The variables in B
+     are not erased.
+
+     55 ⎕CR is only allowed in immediate execution.  Every entry must be
+     one of a defined function (or operator), of a lambda, of ⍎, or of a
+     macro (e.g.  of the ¨ in F¨B). A native function that an entry uses
+     is found by its name, like a defined function.  A function in a
+     local name of an entry (e.g.  made by ⎕FX in the function that
+     localizes the name) is created again from its text.  The functions
+     must not have been changed since 54 ⎕CR, every entry but the last
+     must have called the next entry, and the last entry must have been
+     interrupted by an error.  An anonymous lambda is the one in the
+     function (or ⍎) of a previous entry (e.g.  {⍵÷N} in Z←{⍵÷N}¨B) or
+     else (e.g.  if it was called in immediate execution) a new one that
+     is created from its text.  A ⍎ (and an immediate execution line) is
+     created again from its text, and its body (the tokens to which the
+     PC and the parser state refer, member executable.body made by 54
+     ⎕CR) must be the same as before (which it may not be, e.g., after
+     )DUMP and a )LOAD by a different version of GNU APL). The derived
+     functions of an entry (e.g.  F¨) are created again, and a derived
+     function that an entry uses (e.g.  as operand ⍶ of a macro) must be
+     one of the same or of a previous entry.  Entries in safe execution
+     (e.g.  of ⎕EA) are never suspended (an error unwinds them), and are
+     therefore not restored.
+
+     The first entry may also be one of immediate execution (made by 54
+     ⎕CR 0 after e.g.  2×FOO 3, or the member E0 written by )DUMP).
+     Alone, it must have failed (e.g.  1÷0).  It is not pushed, but it
+     replaces the statement that calls 55 ⎕CR (including the rest of
+     that statement), so that the oldest function entry returns its
+     result to the restored line (e.g.  to the 2× of 2×FOO 3).  Without
+     it, the statement that calls 55 ⎕CR takes the place of the
+     statement that had called the oldest entry, and its rest is lost:
+     after e.g.  2×FOO 3, the result of 55 ⎕CR is the result of FOO 3
+     and not twice that.
+
+                D←0
+                ∇Z←FOO B;K
+          [1] K←B×10
+          [2] Z←K÷D
+          [3] ∇
+                FOO 2 3
+          DOMAIN ERROR
+          FOO[2]  Z←K÷D
+                    ^^
+                T←54 ⎕CR 1
+                )SIC
+                55 ⎕CR T
+                )SIS
+          FOO[2]  Z←K÷D
+                    ^^
+          *  55 ⎕CR T
+             ^
+                D←5
+                →⎕LC
+          4 6
+
    Most dyadic ⎕CR variants whose argument B is expected to be a byte
 vector throw:
 
@@ -6338,7 +6514,14 @@ System Commands in ⎕EA and ⎕EB
 ------------------------------
 
 As a GNU APL extension, ⍎ can execute system commands, e.g.  ⍎’)WSID’.
-The expression that is executed under error control – the argument of
+Excluded from that are )CONTINUE, )DUMP, and )SAVE: they save the State
+Indicator, but the statement that executes them with ⍎ (including ⎕EA,
+⎕EB, and ⎕EC) is running and could not be restored by )LOAD. They are
+therefore only allowed in immediate execution and give a DOMAIN ERROR
+otherwise ()DUMP-HTML, which does not save the State Indicator, is
+allowed).
+
+   The expression that is executed under error control – the argument of
 ⎕EC, and therefore B of ⎕EA and of ⎕EB – refuses commands that modify
 the State Indicator or terminate the session ()CLEAR, )LOAD, )QLOAD,
 )OFF, )RESET, )SAVE, and )SIC) with a DOMAIN ERROR, because ⎕EC must
@@ -6354,10 +6537,8 @@ or a cleanup), for example:
    If A ends the session (or clears the workspace), then the result or
 error of B is lost, like with a finally block that calls exit().
 
-   Note: a )SAVE executed via ⍎ (and thus also in A of ⎕EA or ⎕EB) saves
-the State Indicator entry of the statement that executed it.  After a
-later )LOAD, )SI shows that entry as * and )CHECK reports that the SI is
-not cleared; )SIC removes it.
+   A of ⎕EA and of ⎕EB can therefore not execute )CONTINUE, )DUMP, or
+)SAVE either (see above).
 
 
 File: apl.info,  Node: ⎕ENV - Environment Variables,  Next: ⎕FIO - File I/O Functions,  Prev: ⎕EA and ⎕EB - Execute Alternate and Execute Both,  Up: Non-standard GNU APL Features
@@ -14007,249 +14188,249 @@ Node: Installing and Starting GNU APL1587
 Node: Installing APL1965
 Node: Starting APL2892
 Node: Command Line Options4964
-Node: Command Line Completion23732
-Node: The preferences Files25270
-Node: Tuning Parallel Execution Thresholds27366
-Node: File Names and Paths31690
-Node: Non-standard GNU APL Features37133
-Node: APL Scripting39009
-Node: Introduction and Terminology39547
-Node: Redirect the script file to the stdin of the GNU APL interpreter44719
-Node: Make the script file executable45572
-Node: Starting GNU APL Scripts - a Conclusion46481
-Node: How command line arguments are handled47849
-Node: Helpful Features for Scripting54364
-Node: ⎕ARG55002
-Node: ⎕ENV55317
-Node: ⎕INP57087
-Node: Double-quoted Strings58608
-Node: Multi-Line Strings59492
-Node: Old-style Multi-Line Strings60325
-Node: New-style Multi-Line Strings63156
-Node: « » Strings65901
-Node: Multi-Line Comments68807
-Node: Multi-Line Literals69722
-Node: Automatic )MORE79890
-Node: Script Example81700
-Node: Axis argument in defined functions85111
-Node: Function Groups85952
-Node: Phase 1 - Numerical Axis Argument88682
-Node: Phase 2 - String Axis Argument89785
-Node: Phase 3 - Member Notation91383
-Node: Subfunction Lists92027
-Node: Colored Output92613
-Node: Comparison Rules93927
-Node: Complex Numbers98828
-Node: Debug Commands99033
-Node: Direct Functions (Lambdas)99705
-Node: Named Lambdas100275
-Node: Unnamed Lambdas105989
-Node: Limitations of GNU APL Lambdas106877
-Node: Commands )COPY_ONCE )DUMP and DUMP-HTML108461
-Node: )DUMP Command108944
-Node: )DUMP-HTML Command109565
-Node: )COPY_ONCE Command110482
-Node: ]STATUS Command111055
-Node: Crash Reports113528
-Node: ]BOXING Command116455
-Node: ]DOXY Command117248
-Node: ]KEYB Command119647
-Node: The transformation of Keycodes to Unicodes122899
-Node: xmodmap and friends125315
-Node: The ]KEYB command128017
-Node: ]KEYB Syntax128287
-Node: ]KEYB without a mode129776
-Node: ]KEYB XMOD131122
-Node: ]KEYB USER134054
-Node: ]KEYB GUESS134645
-Node: Optional ]KEYB arguments135040
-Node: ]NEXTFILE and ]PUSHFILE Commands149073
-Node: ]NEXTFILE149331
-Node: ]PUSHFILE151276
-Node: ]FILE_CTL Command151887
-Node: History and TAB completion154074
-Node: Logging Facilities155900
-Node: Static Logging156664
-Node: Dynamic Logging157408
-Node: Rational Numbers158102
-Node: Hex Numbers159072
-Node: User-defined Commands159375
-Node: Structured Variables and Associative Arrays160845
-Node: Structured Variables161393
-Node: Limitations of Member Variables166972
-Node: Associative Arrays169364
-Node: Monadic ⊢ and ⊣; dyadic ⊢ with Axis176073
-Node: Bit-wise Logical Functions - ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤≠ and ⊤=178760
-Node: Dyadic ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤= and ⊤≠181094
-Node: Monadic ⊤∨ and ⊤⍱182055
-Node: Monadic ⊤∧183896
-Node: Character Arguments for Monadic ⊤⍱ and Dyadic ⊤∧ ⊤∨ == and ≠≠185859
-Node: ⊤ (Encode) with Axis186869
-Node: Generalized ⍳191398
-Node: Generalized monadic ⍳191651
-Node: Generalized dyadic ⍳192388
-Node: Monadic →B as an Expression193222
-Node: Dyadic A→B195967
-Node: ⌹[X] - Miscellaneous Matrix and Vector Operations200662
-Node: ⌹[1] and ⌹[2] - QR Factorizations201028
-Node: The Impact of ⎕CT for ⌹206310
-Node: A⌹B and ⌹B207069
-Node: ⌹[X] B - Various Factorizations of B212699
-Node: Matrix Inverse215480
-Node: ⌹[7] B - Print Polynomial B216253
-Node: A ⌹[8] B - Multiply Polynomials A and B219437
-Node: A ⌹[9] B - Divide Polynomial A by Polynomial B (univariate)220761
-Node: A ⌹[10] B - Divide Polynomial A by Polynomial B (multivariate)221951
-Node: A ⌹[11] B - Divide Polynomial A by Polynomial B (with order)228114
-Node: ⌹[11] B Scan Polynomial B230933
-Node: A ⌹[20] B - Integral B232954
-Node: ⎕CC - Character Classes235749
-Node: monadic ⎕CC B - Return character class236289
-Node: dyadic A ⎕CC B - Test character class239313
-Node: Dyadic ⎕CR240082
-Node: User-defined boxing (A ⎕CR[X] B)248306
-Node: Dyadic ⎕FX (Native Functions)256455
-Node: ⎕ARG - Interpreter command line arguments260179
-Node: ⎕DLX - Knuth's Dancing Links Algorithm260570
-Node: ⎕EA and ⎕EB - Execute Alternate and Execute Both271542
-Node: ⎕ENV - Environment Variables275104
-Node: ⎕FIO - File I/O Functions275471
-Node: ⎕FFT - Fast Fourier Transform284123
-Node: ⎕GTK - GTK Interface286641
-Node: ⎕JSON - JSON Parsing287369
-Node: Monadic ⎕JSON288111
-Node: Dyadic ⎕JSON288447
-Node: ⎕MAP - Map Value289303
-Node: ⎕MX - Matrix/Statistics293276
-Node: Determinant295126
-Node: Cross Product295511
-Node: Vector Angle296807
-Node: Eigenvector297181
-Node: Eigenvalue298341
-Node: Ident300839
-Node: Rotation301169
-Node: Homogeneous transform301506
-Node: Norm302128
-Node: Randoms303062
-Node: Covariance304923
-Node: Correlation306682
-Node: Histograms308781
-Node: Print309702
-Node: ⎕PLOT - Plot Data312138
-Node: The Plot Data B313432
-Node: Complex Plot Data B314221
-Node: Real Plot Data B315217
-Node: The Plot Attributes A316294
-Node: Plot Window Handling329826
-Node: Output File Format331164
-Node: GUI driver332394
-Node: ⎕PNG - Portable Network Graphics336483
-Node: The GNU APL Color Model337050
-Node: Monadic ⎕PNG342563
-Node: Dyadic ⎕PNG344780
-Node: APL Examples345607
-Node: ⎕PS - Print Style346543
-Node: Boxing of Displayed Values347544
-Node: ⎕RE - Regular Expressions350811
-Node: Preconditions351433
-Node: ⎕RE Syntax351916
-Node: The Regular Expression A352614
-Node: The String(s) B Being Matched353281
-Node: The Flags X354683
-Node: The libpcre2 flags - i m s and x355663
-Node: The ⎕RE (APL output format) flags ↓ ⊂ and /356331
-Node: the ⎕RE global flag g358811
-Node: the ⎕RE error flag E362316
-Node: Complex Matches363628
-Node: ⎕RVAL - Random APL value368118
-Node: General369152
-Node: Dyadic ⎕RVAL370140
-Node: Control of the underlying random number generator - 0 ⎕RVAL B371394
-Node: Control of the ranks - 1 ⎕RVAL B373019
-Node: Control of the shapes - 2 ⎕RVAL B374727
-Node: Control of the data types - 3 ⎕RVAL B376173
-Node: Control of a maximum depth - 4 ⎕RVAL B378012
-Node: Control of the element count - 5 ⎕RVAL B378929
-Node: The primitive table - 6 ⎕RVAL B380659
-Node: The purpose - 8 ⎕RVAL B382123
-Node: monadic ⎕RVAL B383693
-Node: Syntax Alternatives386461
-Node: ⎕SI - State Indicator387471
-Node: ⎕SQL - SQL Database Interface389719
-Node: ⎕SQL[0] ⍬ - display sub-function numbers390818
-Node: ⎕SQL[0] '' - display sub-function names392729
-Node: ref ← A ⎕SQL[1] B - open database395511
-Node: ⎕SQL[2] B - close database396571
-Node: Z ← A ⎕SQL[3 ref] B - database query (with result)397128
-Node: Z ← A ⎕SQL[4 ref] B - database query (w/o result)398111
-Node: ⎕SQL[5] B - start transaction398685
-Node: ⎕SQL[6] B - commit transaction399012
-Node: ⎕SQL[7] B - rollback transaction399323
-Node: Z←⎕SQL[8] B - table names399650
-Node: Z←⎕SQL[9] B - column names399980
-Node: Z ← ⎕SQL[10] B - library version number400498
-Node: Z ← ⎕SQL[11] B - library version string401094
-Node: SQLite Quickstart401660
-Node: Deleting a Database403605
-Node: Creating a new Database405015
-Node: Creating a Database Table406764
-Node: Excursus - Dynamic Query Strings410121
-Node: Writing an APL matrix into a Database Table413069
-Node: Reading a Database Table into an APL Matrix415471
-Node: Updating a Database Table417242
-Node: Deleting Rows From a Database Table419871
-Node: ⎕SYL - System limits420643
-Node: ⎕SYL[1 2 3 4 5 6;]423874
-Node: ⎕SYL[7 ... 24;]425330
-Node: ⎕SYL[25 26 27;]425697
-Node: ⎕SYL[28;]426174
-Node: ⎕SYL[29 ... 34;]427295
-Node: ⎕XML - XML Parsing427856
-Node: Purpose428190
-Node: Some XML Terminology429766
-Node: How ⎕XML maps XML documents to APL Values433214
-Node: Monadic ⎕XML439877
-Node: Dyadic ⎕XML440690
-Node: XML Queries448983
-Node: Conditionals449853
-Node: Design considerations.450283
-Node: Syntax457681
-Node: A Possible Pitfall460834
-Node: Matrix Product465091
-Node: Monadic ≠ (Nub Sieve)468394
-Node: Limitations and Missing Features468942
-Node: System Limits469483
-Node: Shared Variables470785
-Node: Known Differences between IBM APL2 and GNU APL471922
-Node: The Rank and Power Operators488319
-Node: Output Formatting490443
-Ref: STRICT_IBM_APL2_FORMATTING494157
-Node: Internationalization515560
-Node: Vector Notation516741
-Node: History517336
-Node: Standardization518074
-Node: Quotes from the lrm518581
-Node: Some APL2 Tests520740
-Node: Test 1 - Binding strength of []521157
-Node: Test 2 - Binding strength of the left operand522050
-Node: Definitions526844
-Node: Unexpected Stranding529869
-Node: GNU APL Vector Notation538635
-Node: GNU APL Project Structure544623
-Node: The sub-directory src546145
-Node: The sub-directory support-files547517
-Node: The sub-directory doc547936
-Node: The sub-directory HOWTOs548240
-Node: The sub-directories workspaces and wslib2 ... wslib5548985
-Node: The sub-directory m4549545
-Node: The sub-directories deb and debian_tmp550414
-Node: The sub-directory tools551068
-Node: Libraries Contributed by GNU APL Users551528
-Node: The GNU APL Community Webpage552005
-Node: Core Libraries552742
-Node: Licenses for this GNU APL Manual and for GNU APL553623
-Node: The GNU Free Documentation License554168
-Node: The GNU GENERAL PUBLIC LICENSE579562
+Node: Command Line Completion24022
+Node: The preferences Files25560
+Node: Tuning Parallel Execution Thresholds27656
+Node: File Names and Paths31980
+Node: Non-standard GNU APL Features37423
+Node: APL Scripting39299
+Node: Introduction and Terminology39837
+Node: Redirect the script file to the stdin of the GNU APL interpreter45009
+Node: Make the script file executable45862
+Node: Starting GNU APL Scripts - a Conclusion46771
+Node: How command line arguments are handled48139
+Node: Helpful Features for Scripting54654
+Node: ⎕ARG55292
+Node: ⎕ENV55607
+Node: ⎕INP57377
+Node: Double-quoted Strings58898
+Node: Multi-Line Strings59782
+Node: Old-style Multi-Line Strings60615
+Node: New-style Multi-Line Strings63446
+Node: « » Strings66191
+Node: Multi-Line Comments69097
+Node: Multi-Line Literals70012
+Node: Automatic )MORE80180
+Node: Script Example81990
+Node: Axis argument in defined functions85401
+Node: Function Groups86242
+Node: Phase 1 - Numerical Axis Argument88972
+Node: Phase 2 - String Axis Argument90075
+Node: Phase 3 - Member Notation91673
+Node: Subfunction Lists92317
+Node: Colored Output92903
+Node: Comparison Rules94217
+Node: Complex Numbers99118
+Node: Debug Commands99323
+Node: Direct Functions (Lambdas)99995
+Node: Named Lambdas100565
+Node: Unnamed Lambdas106628
+Node: Limitations of GNU APL Lambdas107516
+Node: Commands )COPY_ONCE )DUMP and DUMP-HTML109100
+Node: )DUMP Command109583
+Node: )DUMP-HTML Command112798
+Node: )COPY_ONCE Command113715
+Node: ]STATUS Command114288
+Node: Crash Reports116761
+Node: ]BOXING Command119688
+Node: ]DOXY Command120481
+Node: ]KEYB Command122880
+Node: The transformation of Keycodes to Unicodes126132
+Node: xmodmap and friends128548
+Node: The ]KEYB command131250
+Node: ]KEYB Syntax131520
+Node: ]KEYB without a mode133009
+Node: ]KEYB XMOD134355
+Node: ]KEYB USER137287
+Node: ]KEYB GUESS137878
+Node: Optional ]KEYB arguments138273
+Node: ]NEXTFILE and ]PUSHFILE Commands152306
+Node: ]NEXTFILE152564
+Node: ]PUSHFILE154509
+Node: ]FILE_CTL Command155120
+Node: History and TAB completion157307
+Node: Logging Facilities159133
+Node: Static Logging159897
+Node: Dynamic Logging160641
+Node: Rational Numbers161335
+Node: Hex Numbers162305
+Node: User-defined Commands162608
+Node: Structured Variables and Associative Arrays164078
+Node: Structured Variables164626
+Node: Limitations of Member Variables170852
+Node: Associative Arrays173244
+Node: Monadic ⊢ and ⊣; dyadic ⊢ with Axis179953
+Node: Bit-wise Logical Functions - ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤≠ and ⊤=182640
+Node: Dyadic ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤= and ⊤≠184974
+Node: Monadic ⊤∨ and ⊤⍱185935
+Node: Monadic ⊤∧187776
+Node: Character Arguments for Monadic ⊤⍱ and Dyadic ⊤∧ ⊤∨ == and ≠≠189739
+Node: ⊤ (Encode) with Axis190749
+Node: Generalized ⍳195278
+Node: Generalized monadic ⍳195531
+Node: Generalized dyadic ⍳196268
+Node: Monadic →B as an Expression197102
+Node: Dyadic A→B199847
+Node: ⌹[X] - Miscellaneous Matrix and Vector Operations204542
+Node: ⌹[1] and ⌹[2] - QR Factorizations204908
+Node: The Impact of ⎕CT for ⌹210190
+Node: A⌹B and ⌹B210949
+Node: ⌹[X] B - Various Factorizations of B216579
+Node: Matrix Inverse219360
+Node: ⌹[7] B - Print Polynomial B220133
+Node: A ⌹[8] B - Multiply Polynomials A and B223317
+Node: A ⌹[9] B - Divide Polynomial A by Polynomial B (univariate)224641
+Node: A ⌹[10] B - Divide Polynomial A by Polynomial B (multivariate)225831
+Node: A ⌹[11] B - Divide Polynomial A by Polynomial B (with order)231994
+Node: ⌹[11] B Scan Polynomial B234813
+Node: A ⌹[20] B - Integral B236834
+Node: ⎕CC - Character Classes239629
+Node: monadic ⎕CC B - Return character class240169
+Node: dyadic A ⎕CC B - Test character class243193
+Node: Dyadic ⎕CR243962
+Node: User-defined boxing (A ⎕CR[X] B)257693
+Node: Dyadic ⎕FX (Native Functions)265842
+Node: ⎕ARG - Interpreter command line arguments269566
+Node: ⎕DLX - Knuth's Dancing Links Algorithm269957
+Node: ⎕EA and ⎕EB - Execute Alternate and Execute Both280929
+Node: ⎕ENV - Environment Variables284711
+Node: ⎕FIO - File I/O Functions285078
+Node: ⎕FFT - Fast Fourier Transform293730
+Node: ⎕GTK - GTK Interface296248
+Node: ⎕JSON - JSON Parsing296976
+Node: Monadic ⎕JSON297718
+Node: Dyadic ⎕JSON298054
+Node: ⎕MAP - Map Value298910
+Node: ⎕MX - Matrix/Statistics302883
+Node: Determinant304733
+Node: Cross Product305118
+Node: Vector Angle306414
+Node: Eigenvector306788
+Node: Eigenvalue307948
+Node: Ident310446
+Node: Rotation310776
+Node: Homogeneous transform311113
+Node: Norm311735
+Node: Randoms312669
+Node: Covariance314530
+Node: Correlation316289
+Node: Histograms318388
+Node: Print319309
+Node: ⎕PLOT - Plot Data321745
+Node: The Plot Data B323039
+Node: Complex Plot Data B323828
+Node: Real Plot Data B324824
+Node: The Plot Attributes A325901
+Node: Plot Window Handling339433
+Node: Output File Format340771
+Node: GUI driver342001
+Node: ⎕PNG - Portable Network Graphics346090
+Node: The GNU APL Color Model346657
+Node: Monadic ⎕PNG352170
+Node: Dyadic ⎕PNG354387
+Node: APL Examples355214
+Node: ⎕PS - Print Style356150
+Node: Boxing of Displayed Values357151
+Node: ⎕RE - Regular Expressions360418
+Node: Preconditions361040
+Node: ⎕RE Syntax361523
+Node: The Regular Expression A362221
+Node: The String(s) B Being Matched362888
+Node: The Flags X364290
+Node: The libpcre2 flags - i m s and x365270
+Node: The ⎕RE (APL output format) flags ↓ ⊂ and /365938
+Node: the ⎕RE global flag g368418
+Node: the ⎕RE error flag E371923
+Node: Complex Matches373235
+Node: ⎕RVAL - Random APL value377725
+Node: General378759
+Node: Dyadic ⎕RVAL379747
+Node: Control of the underlying random number generator - 0 ⎕RVAL B381001
+Node: Control of the ranks - 1 ⎕RVAL B382626
+Node: Control of the shapes - 2 ⎕RVAL B384334
+Node: Control of the data types - 3 ⎕RVAL B385780
+Node: Control of a maximum depth - 4 ⎕RVAL B387619
+Node: Control of the element count - 5 ⎕RVAL B388536
+Node: The primitive table - 6 ⎕RVAL B390266
+Node: The purpose - 8 ⎕RVAL B391730
+Node: monadic ⎕RVAL B393300
+Node: Syntax Alternatives396068
+Node: ⎕SI - State Indicator397078
+Node: ⎕SQL - SQL Database Interface399326
+Node: ⎕SQL[0] ⍬ - display sub-function numbers400425
+Node: ⎕SQL[0] '' - display sub-function names402336
+Node: ref ← A ⎕SQL[1] B - open database405118
+Node: ⎕SQL[2] B - close database406178
+Node: Z ← A ⎕SQL[3 ref] B - database query (with result)406735
+Node: Z ← A ⎕SQL[4 ref] B - database query (w/o result)407718
+Node: ⎕SQL[5] B - start transaction408292
+Node: ⎕SQL[6] B - commit transaction408619
+Node: ⎕SQL[7] B - rollback transaction408930
+Node: Z←⎕SQL[8] B - table names409257
+Node: Z←⎕SQL[9] B - column names409587
+Node: Z ← ⎕SQL[10] B - library version number410105
+Node: Z ← ⎕SQL[11] B - library version string410701
+Node: SQLite Quickstart411267
+Node: Deleting a Database413212
+Node: Creating a new Database414622
+Node: Creating a Database Table416371
+Node: Excursus - Dynamic Query Strings419728
+Node: Writing an APL matrix into a Database Table422676
+Node: Reading a Database Table into an APL Matrix425078
+Node: Updating a Database Table426849
+Node: Deleting Rows From a Database Table429478
+Node: ⎕SYL - System limits430250
+Node: ⎕SYL[1 2 3 4 5 6;]433481
+Node: ⎕SYL[7 ... 24;]434937
+Node: ⎕SYL[25 26 27;]435304
+Node: ⎕SYL[28;]435781
+Node: ⎕SYL[29 ... 34;]436902
+Node: ⎕XML - XML Parsing437463
+Node: Purpose437797
+Node: Some XML Terminology439373
+Node: How ⎕XML maps XML documents to APL Values442821
+Node: Monadic ⎕XML449484
+Node: Dyadic ⎕XML450297
+Node: XML Queries458590
+Node: Conditionals459460
+Node: Design considerations.459890
+Node: Syntax467288
+Node: A Possible Pitfall470441
+Node: Matrix Product474698
+Node: Monadic ≠ (Nub Sieve)478001
+Node: Limitations and Missing Features478549
+Node: System Limits479090
+Node: Shared Variables480392
+Node: Known Differences between IBM APL2 and GNU APL481529
+Node: The Rank and Power Operators497926
+Node: Output Formatting500050
+Ref: STRICT_IBM_APL2_FORMATTING503764
+Node: Internationalization525167
+Node: Vector Notation526348
+Node: History526943
+Node: Standardization527681
+Node: Quotes from the lrm528188
+Node: Some APL2 Tests530347
+Node: Test 1 - Binding strength of []530764
+Node: Test 2 - Binding strength of the left operand531657
+Node: Definitions536451
+Node: Unexpected Stranding539476
+Node: GNU APL Vector Notation548242
+Node: GNU APL Project Structure554230
+Node: The sub-directory src555752
+Node: The sub-directory support-files557124
+Node: The sub-directory doc557543
+Node: The sub-directory HOWTOs557847
+Node: The sub-directories workspaces and wslib2 ... wslib5558592
+Node: The sub-directory m4559152
+Node: The sub-directories deb and debian_tmp560021
+Node: The sub-directory tools560675
+Node: Libraries Contributed by GNU APL Users561135
+Node: The GNU APL Community Webpage561612
+Node: Core Libraries562349
+Node: Licenses for this GNU APL Manual and for GNU APL563230
+Node: The GNU Free Documentation License563775
+Node: The GNU GENERAL PUBLIC LICENSE589169
 
 End Tag Table
 

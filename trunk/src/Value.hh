@@ -300,6 +300,14 @@ public:
    /// with proper keys
    bool is_structured() const;
 
+   /// return true if this value and \b other are structured values with
+   /// the same members (by name, regardless of their order in the member
+   /// tables and of the sizes of the tables), and the members have equal
+   /// values (like A ≡ B)
+   /// @param other the structured value to compare with
+   /// @param qct ⎕CT for comparing numeric member values
+   bool equal_members(const cValue & other, double qct) const;
+
    /// return true if this value can be compared. This is the case when all
    /// cells (including nested ones) are not complex
    bool can_be_compared() const;

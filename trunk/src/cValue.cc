@@ -194,6 +194,34 @@ const ShapeItem rows = get_rows();
 }
 //────────────────────────────────────────────────────────────────────────────
 bool
+cValue::equal_members(const cValue & other, double qct) const
+{
+   // the same members can be in different rows of the member tables (e.g.
+   // if they were inserted in a different order, or if one table has grown
+   // and some members were erased since). Therefore compare the members
+   // by name and not by position.
+   //
+   if (get_member_count() != other.get_member_count())   return false;
+
+std::vector<ShapeItem> rows;
+   used_members(rows, false);
+   loop(r, rows.size())
+       {
+         Cell cache_name;
+         const Cell & name_cell = get_cravel(2*rows[r], cache_name);
+         const UCS_string name(*name_cell.get_pointer_value());
+         const Cell * other_data = other.get_member_data(name);
+         if (other_data == 0)   return false;   // no such member in other
+
+         Cell cache_data;
+         const Cell & data = get_cravel(2*rows[r] + 1, cache_data);
+         if (!data.equal(*other_data, qct))   return false;
+       }
+
+   return true;
+}
+//────────────────────────────────────────────────────────────────────────────
+bool
 cValue::can_be_compared() const
 {
 const ShapeItem count = nz_element_count();

@@ -29,6 +29,7 @@
 #include "IndexExpr.hh"
 #include "Output.hh"
 #include "Prefix.hh"
+#include "Quad_CR.hh"
 #include "StateIndicator.hh"
 #include "SystemLimits.hh"
 #include "UserFunction.hh"
@@ -564,6 +565,22 @@ StateIndicator::retry(const char * loc)
 Token
 StateIndicator::run()
 {
+   // an )SI entry restored by 55 ⎕CR is suspended again by the error that
+   // had suspended it (and which is not printed again).
+   //
+   if (rethrow_error)
+      {
+        // the top entry pushed by 55 ⎕CR: the immediate execution line
+        // that 55 ⎕CR has restored (if any) replaces the statement that
+        // has called 55 ⎕CR (which is now idle), and this entry is
+        // suspended again
+        //
+        rethrow_error = false;
+        Quad_CR::restore_pending_line();
+        const Error & eref = error;
+        throw eref;
+      }
+
 Token result = current_stack.reduce_body();
 
    Log(LOG_prefix_parser)

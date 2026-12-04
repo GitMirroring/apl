@@ -76,7 +76,7 @@ Next: <a href="#Installing-and-Starting-GNU-APL" accesskey="n" rel="next">Instal
 </div>
 <span id="GNU-APL-Reference-Manual"></span><h1 class="top">GNU APL Reference Manual</h1>
 
-<p>November 27, 2026.
+<p>December 4, 2026.
 This manual briefly documents GNU APL, an interpreter for APL as described
 in ISO standard 13751, aka. &quot;Programming Language APL, Extended&quot;.
 </p>
@@ -975,6 +975,14 @@ Minus.tc
 </p>
 <div class="example">
 <pre class="example">apl --TL my_suite
+</pre></div>
+
+<p>For a test suite directory, the testcase files (<code>*.tc</code>) in the
+directory that are not listed in its <code>zzzz_selection</code> are not run.
+They are reported when the test suite is started, e.g.:
+</p>
+<div class="example">
+<pre class="example">NOTE: my_suite/Times.tc is not in my_suite/zzzz_selection (inactive)
 </pre></div>
 
 <p>The test suites of GNU APL itself are the subdirectories of
@@ -3184,6 +3192,12 @@ as follows:
 </li><li> If neither <b>⍺</b> nor <b>⍵</b> is present then the lambda is niladic.
 </li></ul>
 
+<p>Only the <b>⍺</b> and <b>⍵</b> in the body of the lambda itself count, not those
+in a string that the lambda executes with <b>⍎</b>. For example, <b>{⍎&rsquo;G ⍵&rsquo;}</b>
+is niladic, so that <b>{⍎&rsquo;G ⍵&rsquo;} 6</b> gives a <b>VALUE ERROR</b> for <b>⍵</b> (and
+<b>)MORE</b> says why). Mentioning the argument in the body makes the lambda
+monadic (or dyadic), e.g. <b>{⍎&rsquo;G ⍵&rsquo;⊣⍵} 6</b>.
+</p>
 <p>There is a noteworthy pitfall related to niladic named lambdas. Recalling
 to the fundamental APL evaluation rule:
 </p>
@@ -3395,12 +3409,52 @@ Next: <a href="#g_t_0029DUMP_002dHTML-Command" accesskey="n" rel="next">)DUMP-HT
 <span id="g_t_0029DUMP-Command-1"></span><h4 class="subsection">2.9.1 )DUMP Command</h4>
 
 <p>GNU APL has a command )DUMP that saves a workspace to disk, similar to the
-)OUT command. The difference between them is the file format being produced.
-While )OUT produces a file in IBM&rsquo;s workspace interchange format (aka. an
-.atf file), )DUMP produces a file in GNU APL&rsquo;s script format (i.e. readable
-APL statements). Files written with )DUMP can be edited with normal text
+)OUT and )SAVE commands. The difference between them is the file format being
+produced. While )OUT produces a file in IBM&rsquo;s workspace interchange format
+(aka. an .atf file) and )SAVE a file in GNU APL&rsquo;s XML format (a .xml file),
+)DUMP produces a file in GNU APL&rsquo;s script format (i.e. readable APL
+statements). Files written with )DUMP can be edited with normal text
 editors (vi, Emacs), read back with &quot;apl -f&quot;, or made executable (see
 scripting).
+</p>
+<p>A native function is written as <b>A ⎕FX B</b> with the library <b>A</b> that was
+used to create it, e.g. <b>0 0⍴&rsquo;lib_file_io.so&rsquo; ⎕FX &rsquo;FILE_IO&rsquo;</b>.
+</p>
+<p>A structured variable is written member by member (in the order of the
+member names), e.g. <b>PERSON.address.city←&rsquo;Paris&rsquo;</b>. Only a member that
+is an empty structured variable, or one with member names that are not
+APL names (e.g. a key <b>&rsquo;key.dot&rsquo;</b> of an associative array), is written
+in one line, e.g. <b>PERSON.misc←38⎕CR 8</b>. A structured value that is an
+item of an array (e.g. <b>S</b> in <b>V←S T 5</b>) is written as <b>38 ⎕CR</b> of its
+member table, so that it is a structured value again after )LOAD.
+</p>
+<p>Like )SAVE, )DUMP also saves the )SI (if any). The )SI is written near the
+end of the file, after a comment like <b>⍝ )SI with 2 levels: 1 immediate
+execution line (restored by 55 ⎕CR) and 1 function or ⍎ entry</b>. Then
+follows one block for every immediate execution entry with function (or ⍎)
+entries above it, the oldest first. A block consists of a structured variable
+<b>∆SI</b> with members <b>E0</b>, <b>E1</b>, ... (the <b>54 ⎕CR</b> values of the
+immediate execution entry and of the function or ⍎ entries above it, the
+oldest first), the statement <b>55 ⎕CR &rsquo;∆SI&rsquo;</b>, and <b>)ERASE ∆SI</b>. If the
+name <b>∆SI</b> is already used, then <b>∆SI_2</b>, <b>∆SI_3</b>, ... is used instead.
+)LOAD then restores the )SI: every <b>55 ⎕CR &rsquo;∆SI&rsquo;</b> statement is replaced by
+the immediate execution line in <b>E0</b>, so that the rest of that line (e.g.
+the <b>2×</b> of <b>2×FOO 3</b>) is executed when its functions return. Immediate
+execution entries without function or ⍎ entries above them (e.g. a failed
+<b>1÷0</b>) are restored as well (as a block with only <b>E0</b>). Since every
+block is self-contained, the blocks of the newer entries can be deleted from
+the file (which then has the same effect as <b>→</b> after )LOAD). )COPY and
+)PCOPY ignore the )SI.
+)DUMP (like )SAVE and )CONTINUE) is only allowed in immediate execution:
+<b>⍎&rsquo;)DUMP ...&rsquo;</b>, <b>&rsquo;...&rsquo; ⎕EA &rsquo;)DUMP ...&rsquo;</b>, and <b>⎕EC &rsquo;)DUMP ...&rsquo;</b> give a
+DOMAIN ERROR, since the statement that executes them is running and could not
+be restored by )LOAD. )DUMP-HTML does not save the )SI and is allowed in ⍎,
+⎕EA, and ⎕EC.
+An immediate execution line whose entries cannot be restored is not saved,
+but a comment <b>⍝ not restored: </b> followed by the line and the reason is
+written instead of its block. The other lines are saved as usual. If the )SI cannot be restored as a
+whole (which should not happen), then only the comment (with the reason) is
+written.
 </p>
 <hr>
 </div>
@@ -4720,6 +4774,24 @@ structured variable is valid and concatenates the members:
 leaf-cde
 </pre></div>
 
+<p>Internally, the members of a structured variable are stored in a hash table
+(an N×2 matrix of member names and values). The same members can therefore
+be in different rows of that table, e.g. when they were assigned in a
+different order. Match (<b>A≡B</b>) and functions that compare nested items
+(like <b>⍳</b> or <b>∊</b>) compare two structured values by their member names and
+the values of these members, regardless of where the members are in
+the table:
+</p>
+<div class="example">
+<pre class="example">      P.a←1 ◊ P.i←2
+      Q.i←2 ◊ Q.a←1
+      P≡Q
+1
+</pre></div>
+
+<p>A structured value never matches a value that is not structured, even if
+the latter has the same rows.
+</p>
 <p>The file <b>src/testcases/Structured_variable.tc</b> contains the examples
 above (and more) 
 </p>
@@ -6779,6 +6851,121 @@ FF
       53 ⎕CR 18 ⎕CR 'Hello'
 F7D18982
 </pre></div>
+
+</li><li> <b>A=54</b>: store the <b>)SI</b> entry at level <b>B</b> (0 is the oldest
+      entry) as a structured variable into a new global variable
+      <b>∆TMP_N</b> and return its name. <b>N</b> is the smallest positive integer
+      for which <b>∆TMP_N</b> is an unused name. The members of the structured
+      variable are named after the data members of the C++ class
+      <b>StateIndicator</b>: <b>level</b>, <b>PC</b>, <b>line</b>, <b>executable</b>
+      (<b>parse_mode</b>, <b>text</b>, and the <b>function</b>, if any),
+      <b>current_stack</b> (the state of the parser, including its
+      <b>tokens</b>), <b>error</b> (the error, if any, that has interrupted the
+      entry), <b>locals</b>, <b>owns_lambda</b>, <b>safe_execution_depth</b>,
+      <b>EB_B_failure</b>, <b>void_on_orphan_branch</b>, and <b>fun_oper_cache</b>.
+      The <b>tokens</b> of <b>current_stack</b> and the derived functions in
+      <b>fun_oper_cache</b> are members <b>T1</b>, <b>T2</b>, ... resp. <b>F1</b>,
+      <b>F2</b>, ... (the oldest first). A derived function (e.g. <b>F¨</b>) is
+      described by its operator <b>OPER</b>, its operands <b>LO</b> and <b>RO</b>
+      (or <b>LO_value</b> and <b>RO_value</b>), and its axis <b>AXIS</b> (if any),
+      and wherever it is used (e.g. in a token) also by the <b>owner_level</b>
+      of the )SI entry whose member <b>F</b><i>index</i> it is.
+      <b>locals</b> has one member <b>L1</b>, <b>L2</b>, ... for every local name of
+      the entry (the result, the arguments, and the local variables, but not
+      the labels): its <b>name</b>, its name class <b>name_class</b> (like
+      <b>⎕NC</b>), and its <b>value</b> at the time when the entry was
+      interrupted. All member names are therefore APL names, so that
+      <b>10 ⎕CR</b> (and <b>)DUMP</b>) can write the variable member by member,
+      e.g. <b>∆TMP_1.locals.L3.value←20 30</b>. The exact layout may change
+      in future versions. Variables <b>∆TMP_N</b> are not erased automatically.
+
+<div class="example">
+<pre class="example">      ∇Z←FOO B;K
+[1] K←B×10
+[2] Z←K÷0
+[3] ∇
+      FOO 2 3
+DOMAIN ERROR
+FOO[2]  Z←K÷0
+          ^^
+      T←⍎54 ⎕CR 1
+      T.line
+2
+      T.locals.L3.name
+K
+      T.locals.L3.value
+20 30
+</pre></div>
+
+</li><li> <b>A=55</b>: the inverse of <b>54 ⎕CR</b>: push the <b>)SI</b> entries in
+      the variables named in <b>B</b> (made by <b>54 ⎕CR</b>, the oldest entry
+      first) again. <b>B</b> is a variable name or a nested vector of names.
+      A variable with members <b>E1</b>, <b>E2</b>, ... <b>En</b> (as )DUMP writes
+      them) stands for the entries in these members (in this order), and
+      an optional member <b>E0</b> for the entry before them.
+      Like a call of the function of the oldest entry, the entries are
+      pushed on top of the statement that calls <b>55 ⎕CR</b>, but they continue
+      where they were interrupted, and their local names have the values
+      that they had at that time. The last entry is suspended again by the
+      error that has interrupted it (without printing it again). When the
+      oldest entry returns (e.g. after →⎕LC), then its result is the result
+      of <b>55 ⎕CR</b>. The variables in <b>B</b> are not erased.
+
+<p><b>55 ⎕CR</b> is only allowed in immediate execution. Every entry must
+      be one of a defined function (or operator), of a lambda, of ⍎, or of
+      a macro (e.g. of the <b>¨</b> in <b>F¨B</b>). A native function that an
+      entry uses is found by its name, like a defined function. A function
+      in a local name of an entry (e.g. made by <b>⎕FX</b> in the function that
+      localizes the name) is created again from its text. The functions must not have
+      been changed since <b>54 ⎕CR</b>, every entry but the last must have
+      called the next entry, and the last entry must have been interrupted
+      by an error. An anonymous lambda is the one in the function (or ⍎)
+      of a previous entry (e.g. <b>{⍵÷N}</b> in <b>Z←{⍵÷N}¨B</b>) or else
+      (e.g. if it was called in immediate execution) a new one that is
+      created from its text. A ⍎ (and an immediate execution line) is created
+      again from its text, and its body (the tokens to which the PC and the
+      parser state refer, member <b>executable.body</b> made by <b>54 ⎕CR</b>) must
+      be the same as before (which it may not be, e.g., after )DUMP and a
+      )LOAD by a different version of GNU APL). The
+      derived functions of an entry (e.g. <b>F¨</b>) are created again, and a
+      derived function that an entry uses (e.g. as operand ⍶ of a macro)
+      must be one of the same or of a previous entry. Entries in safe
+      execution (e.g. of <b>⎕EA</b>) are never suspended (an error unwinds
+      them), and are therefore not restored.
+</p>
+<p>The first entry may also be one of immediate execution (made by
+      <b>54 ⎕CR 0</b> after e.g. <b>2×FOO 3</b>, or the member <b>E0</b> written by
+      )DUMP). Alone, it must have failed (e.g. <b>1÷0</b>). It is not pushed, but it replaces
+      the statement that calls <b>55 ⎕CR</b> (including the rest of that
+      statement), so that the oldest function entry returns its result to
+      the restored line (e.g. to the <b>2×</b> of <b>2×FOO 3</b>). Without it,
+      the statement that calls <b>55 ⎕CR</b> takes the place of the statement
+      that had called the oldest entry, and its rest is lost: after e.g.
+      <b>2×FOO 3</b>, the result of <b>55 ⎕CR</b> is the result of <b>FOO 3</b> and
+      not twice that.
+</p>
+<div class="example">
+<pre class="example">      D←0
+      ∇Z←FOO B;K
+[1] K←B×10
+[2] Z←K÷D
+[3] ∇
+      FOO 2 3
+DOMAIN ERROR
+FOO[2]  Z←K÷D
+          ^^
+      T←54 ⎕CR 1
+      )SIC
+      55 ⎕CR T
+      )SIS
+FOO[2]  Z←K÷D
+          ^^
+*  55 ⎕CR T
+   ^
+      D←5
+      →⎕LC
+4 6
+</pre></div>
 </li></ul>
 
 <p>Most dyadic <b>⎕CR</b> variants whose argument <b>B</b> is expected to be a byte
@@ -7416,7 +7603,14 @@ A ⎕EB B: B failed with DOMAIN ERROR in: 3÷0
 <span id="System-Commands-in-_005b_003f_005dEA-and-_005b_003f_005dEB"></span><h4 class="subheading">System Commands in ⎕EA and ⎕EB</h4>
 
 <p>As a GNU APL extension, <b>⍎</b> can execute system commands, e.g.
-<b>⍎&rsquo;)WSID&rsquo;</b>. The expression that is executed under error control &ndash; the
+<b>⍎&rsquo;)WSID&rsquo;</b>. Excluded from that are <b>)CONTINUE</b>, <b>)DUMP</b>, and
+<b>)SAVE</b>: they save the State Indicator, but the statement that executes
+them with <b>⍎</b> (including <b>⎕EA</b>, <b>⎕EB</b>, and <b>⎕EC</b>) is running and
+could not be restored by <b>)LOAD</b>. They are therefore only allowed in
+immediate execution and give a <b>DOMAIN ERROR</b> otherwise
+(<b>)DUMP-HTML</b>, which does not save the State Indicator, is allowed).
+</p>
+<p>The expression that is executed under error control &ndash; the
 argument of <b>⎕EC</b>, and therefore <b>B</b> of <b>⎕EA</b> and of <b>⎕EB</b> &ndash;
 refuses commands that modify the State Indicator or terminate the session
 (<b>)CLEAR</b>, <b>)LOAD</b>, <b>)QLOAD</b>, <b>)OFF</b>, <b>)RESET</b>, <b>)SAVE</b>, and
@@ -7436,11 +7630,8 @@ for (an alternative or a cleanup), for example:
 error of <b>B</b> is lost, like with a <b>finally</b> block that calls
 <b>exit()</b>.
 </p>
-<p><b>Note:</b> a <b>)SAVE</b> executed via <b>⍎</b> (and thus also in <b>A</b> of
-<b>⎕EA</b> or <b>⎕EB</b>) saves the State Indicator entry of the statement
-that executed it. After a later <b>)LOAD</b>, <b>)SI</b> shows that entry as
-<b>*</b> and <b>)CHECK</b> reports that the SI is not cleared; <b>)SIC</b>
-removes it.
+<p><b>A</b> of <b>⎕EA</b> and of <b>⎕EB</b> can therefore not execute <b>)CONTINUE</b>,
+<b>)DUMP</b>, or <b>)SAVE</b> either (see above).
 </p>
 <hr>
 </div>

@@ -360,6 +360,13 @@ public:
    void reset()
       { cache.clear(); }
 
+   /// exchange the derived functions of this cache and of \b other. The
+   /// derived functions keep their addresses (std::deque::swap() moves no
+   /// elements), so that pointers to them remain valid (55 ⎕CR).
+   /// @param other the cache to swap with
+   void swap(DerivedFunctionCache & other)
+      { cache.swap(other.cache); }
+
 protected:
    /// the derived functions created within this )SI frame
    std::deque<DerivedFunction> cache;

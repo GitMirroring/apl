@@ -54,6 +54,7 @@ using namespace std;
 #include "SystemVariable.hh"
 #include "UserFunction.hh"
 #include "UserPreferences.hh"
+#include "Quad_CR.hh"
 #include "Workspace.hh"
 
 // first of all: inline functions...
@@ -1335,6 +1336,10 @@ int variable_count = 0;
                                      ID_ ## x != ID_Quad_X)       \
    { get_v_ ## x().dump(*sout);   ++variable_count; }
 #include "SystemVariable.def"
+
+   // the )SI (if any), see Quad_CR::dump_SI()
+   //
+   if (!html)   Quad_CR::dump_SI(outf);
 
    // the WSID, which )LOAD restores only if the lines above were loaded
    // (and )COPY ignores, see InputFile::COPY_filter::check_filter()).

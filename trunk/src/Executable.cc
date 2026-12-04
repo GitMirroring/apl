@@ -727,6 +727,41 @@ int count = 0;
    return count;
 }
 //────────────────────────────────────────────────────────────────────────────
+ShapeItem
+Executable::next_statement_diamond(const UCS_string & text, ShapeItem from)
+{
+   // return the position of the next ◊ (at or after from) that ends a
+   // statement of text, or of the ⍝ of a comment (which ends the statement
+   // and the line), or text.size() if there is none. A ◊ in a string
+   // ('...', "...", or «...»), in a lambda {...}, or in a comment is not one.
+   //
+int curly = 0;   // lambda nesting
+   for (ShapeItem t = from; t < text.ssize(); ++t)
+       {
+         const Unicode uni = text[t];
+         if (uni == UNI_SINGLE_QUOTE)   // '...' ('' is two strings)
+            {
+              for (++t; t < text.ssize() && text[t] != UNI_SINGLE_QUOTE;)
+                  ++t;
+            }
+         else if (uni == UNI_DOUBLE_QUOTE)   // "..." with \ escapes
+            {
+              for (++t; t < text.ssize() && text[t] != UNI_DOUBLE_QUOTE; ++t)
+                  if (text[t] == UNI_BACKSLASH)   ++t;
+            }
+         else if (uni == UNI_LEFT_DAQ)   // «...»
+            {
+              for (++t; t < text.ssize() && text[t] != UNI_RIGHT_DAQ;)   ++t;
+            }
+         else if (uni == UNI_L_CURLY)   ++curly;
+         else if (uni == UNI_R_CURLY)   { if (curly)   --curly; }
+         else if (uni == UNI_COMMENT && curly == 0)   return t;   // comment
+         else if (curly == 0 && Avec::is_DIAMOND(uni))   return t;
+       }
+
+   return text.size();
+}
+//────────────────────────────────────────────────────────────────────────────
 UCS_string
 Executable::statement_text(Prefix_PC pc) const
 {
@@ -763,24 +798,23 @@ int stats_before = 0;
          else if (body[p].get_tag() == TOK_RETURN_EXEC)   ++stats_before;
        }
 
-int tidx = 0;
-   while(tidx < line_txt.ssize())
+   // the statement starts after the stats_before'th statement ◊ (not a
+   // ◊ in a string, in a lambda, or in a comment, e.g. ⍎'A ◊ B')
+   //
+ShapeItem tidx = 0;
+   while (stats_before > 0 && tidx < line_txt.ssize())
       {
-        if (stats_before == 0)   break;
-        if ( Avec::is_DIAMOND(line_txt[tidx++])   // ◊ xxx
-           )   --stats_before;
+        tidx = next_statement_diamond(line_txt, tidx) + 1;
+        --stats_before;
       }
 
    // skip leading spaces
    //
    while (tidx < line_txt.ssize() && line_txt[tidx] == ' ')   ++tidx;
 
+const ShapeItem tend = next_statement_diamond(line_txt, tidx);
 UCS_string ret;
-   while (tidx < line_txt.ssize())
-      {
-        if (Avec::is_DIAMOND(line_txt[tidx]))    break;
-        ret << line_txt[tidx++];
-      }
+   while (tidx < tend)   ret << line_txt[tidx++];
 
    // skip trailing spaces
    //

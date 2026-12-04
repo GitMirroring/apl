@@ -629,6 +629,14 @@ is run with:
 apl --TL my_suite
 @end example
 
+For a test suite directory, the testcase files (@code{*.tc}) in the
+directory that are not listed in its @code{zzzz_selection} are not run.
+They are reported when the test suite is started, e.g.:
+
+@example
+NOTE: my_suite/Times.tc is not in my_suite/zzzz_selection (inactive)
+@end example
+
 The test suites of GNU APL itself are the subdirectories of
 @code{src/testsuites} (see the file README there).
 Like @code{-T}, @code{--TL} takes several arguments: all files up to the
@@ -2575,6 +2583,12 @@ as follows:
 @item If neither @b{⍺} nor @b{⍵} is present then the lambda is niladic.
 @end itemize
 
+Only the @b{⍺} and @b{⍵} in the body of the lambda itself count, not those
+in a string that the lambda executes with @b{⍎}. For example, @b{@{⍎'G ⍵'@}}
+is niladic, so that @b{@{⍎'G ⍵'@} 6} gives a @b{VALUE ERROR} for @b{⍵} (and
+@b{)MORE} says why). Mentioning the argument in the body makes the lambda
+monadic (or dyadic), e.g. @b{@{⍎'G ⍵'⊣⍵@} 6}.
+
 There is a noteworthy pitfall related to niladic named lambdas. Recalling
 to the fundamental APL evaluation rule:
 
@@ -2761,12 +2775,52 @@ In standard APL, workspaces are processed with the standard commands )LOAD,
 @subsection )DUMP Command
 
 GNU APL has a command )DUMP that saves a workspace to disk, similar to the
-)OUT command. The difference between them is the file format being produced.
-While )OUT produces a file in IBM's workspace interchange format (aka. an
-.atf file), )DUMP produces a file in GNU APL's script format (i.e. readable
-APL statements). Files written with )DUMP can be edited with normal text
+)OUT and )SAVE commands. The difference between them is the file format being
+produced. While )OUT produces a file in IBM's workspace interchange format
+(aka. an .atf file) and )SAVE a file in GNU APL's XML format (a .xml file),
+)DUMP produces a file in GNU APL's script format (i.e. readable APL
+statements). Files written with )DUMP can be edited with normal text
 editors (vi, Emacs), read back with "apl -f", or made executable (see
 scripting).
+
+A native function is written as @b{A ⎕FX B} with the library @b{A} that was
+used to create it, e.g. @b{0 0⍴'lib_file_io.so' ⎕FX 'FILE_IO'}.
+
+A structured variable is written member by member (in the order of the
+member names), e.g. @b{PERSON.address.city←'Paris'}. Only a member that
+is an empty structured variable, or one with member names that are not
+APL names (e.g. a key @b{'key.dot'} of an associative array), is written
+in one line, e.g. @b{PERSON.misc←38⎕CR 8}. A structured value that is an
+item of an array (e.g. @b{S} in @b{V←S T 5}) is written as @b{38 ⎕CR} of its
+member table, so that it is a structured value again after )LOAD.
+
+Like )SAVE, )DUMP also saves the )SI (if any). The )SI is written near the
+end of the file, after a comment like @b{⍝ )SI with 2 levels: 1 immediate
+execution line (restored by 55 ⎕CR) and 1 function or ⍎ entry}. Then
+follows one block for every immediate execution entry with function (or ⍎)
+entries above it, the oldest first. A block consists of a structured variable
+@b{∆SI} with members @b{E0}, @b{E1}, ... (the @b{54 ⎕CR} values of the
+immediate execution entry and of the function or ⍎ entries above it, the
+oldest first), the statement @b{55 ⎕CR '∆SI'}, and @b{)ERASE ∆SI}. If the
+name @b{∆SI} is already used, then @b{∆SI_2}, @b{∆SI_3}, ... is used instead.
+)LOAD then restores the )SI: every @b{55 ⎕CR '∆SI'} statement is replaced by
+the immediate execution line in @b{E0}, so that the rest of that line (e.g.
+the @b{2×} of @b{2×FOO 3}) is executed when its functions return. Immediate
+execution entries without function or ⍎ entries above them (e.g. a failed
+@b{1÷0}) are restored as well (as a block with only @b{E0}). Since every
+block is self-contained, the blocks of the newer entries can be deleted from
+the file (which then has the same effect as @b{→} after )LOAD). )COPY and
+)PCOPY ignore the )SI.
+)DUMP (like )SAVE and )CONTINUE) is only allowed in immediate execution:
+@b{⍎')DUMP ...'}, @b{'...' ⎕EA ')DUMP ...'}, and @b{⎕EC ')DUMP ...'} give a
+DOMAIN ERROR, since the statement that executes them is running and could not
+be restored by )LOAD. )DUMP-HTML does not save the )SI and is allowed in ⍎,
+⎕EA, and ⎕EC.
+An immediate execution line whose entries cannot be restored is not saved,
+but a comment @b{⍝ not restored: } followed by the line and the reason is
+written instead of its block. The other lines are saved as usual. If the )SI cannot be restored as a
+whole (which should not happen), then only the comment (with the reason) is
+written.
 
 @c ............................................................................
 @node )DUMP-HTML Command
@@ -3906,6 +3960,24 @@ structured variable is valid and concatenates the members:
       A.b.c.d.e
 leaf-cde
 @end example
+
+Internally, the members of a structured variable are stored in a hash table
+(an N×2 matrix of member names and values). The same members can therefore
+be in different rows of that table, e.g. when they were assigned in a
+different order. Match (@b{A≡B}) and functions that compare nested items
+(like @b{⍳} or @b{∊}) compare two structured values by their member names and
+the values of these members, regardless of where the members are in
+the table:
+
+@example
+      P.a←1 ◊ P.i←2
+      Q.i←2 ◊ Q.a←1
+      P≡Q
+1
+@end example
+
+A structured value never matches a value that is not structured, even if
+the latter has the same rows.
 
 The file @b{src/testcases/Structured_variable.tc} contains the examples
 above (and more) 
@@ -5785,6 +5857,121 @@ FF
       53 ⎕CR 18 ⎕CR 'Hello'
 F7D18982
 @end example
+
+@item @b{A=54}: store the @b{)SI} entry at level @b{B} (0 is the oldest
+      entry) as a structured variable into a new global variable
+      @b{∆TMP_N} and return its name. @b{N} is the smallest positive integer
+      for which @b{∆TMP_N} is an unused name. The members of the structured
+      variable are named after the data members of the C++ class
+      @b{StateIndicator}: @b{level}, @b{PC}, @b{line}, @b{executable}
+      (@b{parse_mode}, @b{text}, and the @b{function}, if any),
+      @b{current_stack} (the state of the parser, including its
+      @b{tokens}), @b{error} (the error, if any, that has interrupted the
+      entry), @b{locals}, @b{owns_lambda}, @b{safe_execution_depth},
+      @b{EB_B_failure}, @b{void_on_orphan_branch}, and @b{fun_oper_cache}.
+      The @b{tokens} of @b{current_stack} and the derived functions in
+      @b{fun_oper_cache} are members @b{T1}, @b{T2}, ... resp. @b{F1},
+      @b{F2}, ... (the oldest first). A derived function (e.g. @b{F¨}) is
+      described by its operator @b{OPER}, its operands @b{LO} and @b{RO}
+      (or @b{LO_value} and @b{RO_value}), and its axis @b{AXIS} (if any),
+      and wherever it is used (e.g. in a token) also by the @b{owner_level}
+      of the )SI entry whose member @b{F}@i{index} it is.
+      @b{locals} has one member @b{L1}, @b{L2}, ... for every local name of
+      the entry (the result, the arguments, and the local variables, but not
+      the labels): its @b{name}, its name class @b{name_class} (like
+      @b{⎕NC}), and its @b{value} at the time when the entry was
+      interrupted. All member names are therefore APL names, so that
+      @b{10 ⎕CR} (and @b{)DUMP}) can write the variable member by member,
+      e.g. @b{∆TMP_1.locals.L3.value←20 30}. The exact layout may change
+      in future versions. Variables @b{∆TMP_N} are not erased automatically.
+
+@example
+      ∇Z←FOO B;K
+[1] K←B×10
+[2] Z←K÷0
+[3] ∇
+      FOO 2 3
+DOMAIN ERROR
+FOO[2]  Z←K÷0
+          ^^
+      T←⍎54 ⎕CR 1
+      T.line
+2
+      T.locals.L3.name
+K
+      T.locals.L3.value
+20 30
+@end example
+
+@item @b{A=55}: the inverse of @b{54 ⎕CR}: push the @b{)SI} entries in
+      the variables named in @b{B} (made by @b{54 ⎕CR}, the oldest entry
+      first) again. @b{B} is a variable name or a nested vector of names.
+      A variable with members @b{E1}, @b{E2}, ... @b{En} (as )DUMP writes
+      them) stands for the entries in these members (in this order), and
+      an optional member @b{E0} for the entry before them.
+      Like a call of the function of the oldest entry, the entries are
+      pushed on top of the statement that calls @b{55 ⎕CR}, but they continue
+      where they were interrupted, and their local names have the values
+      that they had at that time. The last entry is suspended again by the
+      error that has interrupted it (without printing it again). When the
+      oldest entry returns (e.g. after →⎕LC), then its result is the result
+      of @b{55 ⎕CR}. The variables in @b{B} are not erased.
+
+      @b{55 ⎕CR} is only allowed in immediate execution. Every entry must
+      be one of a defined function (or operator), of a lambda, of ⍎, or of
+      a macro (e.g. of the @b{¨} in @b{F¨B}). A native function that an
+      entry uses is found by its name, like a defined function. A function
+      in a local name of an entry (e.g. made by @b{⎕FX} in the function that
+      localizes the name) is created again from its text. The functions must not have
+      been changed since @b{54 ⎕CR}, every entry but the last must have
+      called the next entry, and the last entry must have been interrupted
+      by an error. An anonymous lambda is the one in the function (or ⍎)
+      of a previous entry (e.g. @b{@{⍵÷N@}} in @b{Z←@{⍵÷N@}¨B}) or else
+      (e.g. if it was called in immediate execution) a new one that is
+      created from its text. A ⍎ (and an immediate execution line) is created
+      again from its text, and its body (the tokens to which the PC and the
+      parser state refer, member @b{executable.body} made by @b{54 ⎕CR}) must
+      be the same as before (which it may not be, e.g., after )DUMP and a
+      )LOAD by a different version of GNU APL). The
+      derived functions of an entry (e.g. @b{F¨}) are created again, and a
+      derived function that an entry uses (e.g. as operand ⍶ of a macro)
+      must be one of the same or of a previous entry. Entries in safe
+      execution (e.g. of @b{⎕EA}) are never suspended (an error unwinds
+      them), and are therefore not restored.
+
+      The first entry may also be one of immediate execution (made by
+      @b{54 ⎕CR 0} after e.g. @b{2×FOO 3}, or the member @b{E0} written by
+      )DUMP). Alone, it must have failed (e.g. @b{1÷0}). It is not pushed, but it replaces
+      the statement that calls @b{55 ⎕CR} (including the rest of that
+      statement), so that the oldest function entry returns its result to
+      the restored line (e.g. to the @b{2×} of @b{2×FOO 3}). Without it,
+      the statement that calls @b{55 ⎕CR} takes the place of the statement
+      that had called the oldest entry, and its rest is lost: after e.g.
+      @b{2×FOO 3}, the result of @b{55 ⎕CR} is the result of @b{FOO 3} and
+      not twice that.
+
+@example
+      D←0
+      ∇Z←FOO B;K
+[1] K←B×10
+[2] Z←K÷D
+[3] ∇
+      FOO 2 3
+DOMAIN ERROR
+FOO[2]  Z←K÷D
+          ^^
+      T←54 ⎕CR 1
+      )SIC
+      55 ⎕CR T
+      )SIS
+FOO[2]  Z←K÷D
+          ^^
+*  55 ⎕CR T
+   ^
+      D←5
+      →⎕LC
+4 6
+@end example
 @end itemize
 
 Most dyadic @b{⎕CR} variants whose argument @b{B} is expected to be a byte
@@ -6403,7 +6590,14 @@ A branch in @b{A} or @b{B} (e.g. @b{'→L3'}) is taken as described in
 @subheading System Commands in ⎕EA and ⎕EB
 
 As a GNU APL extension, @b{⍎} can execute system commands, e.g.
-@b{⍎')WSID'}. The expression that is executed under error control -- the
+@b{⍎')WSID'}. Excluded from that are @b{)CONTINUE}, @b{)DUMP}, and
+@b{)SAVE}: they save the State Indicator, but the statement that executes
+them with @b{⍎} (including @b{⎕EA}, @b{⎕EB}, and @b{⎕EC}) is running and
+could not be restored by @b{)LOAD}. They are therefore only allowed in
+immediate execution and give a @b{DOMAIN ERROR} otherwise
+(@b{)DUMP-HTML}, which does not save the State Indicator, is allowed).
+
+The expression that is executed under error control -- the
 argument of @b{⎕EC}, and therefore @b{B} of @b{⎕EA} and of @b{⎕EB} --
 refuses commands that modify the State Indicator or terminate the session
 (@b{)CLEAR}, @b{)LOAD}, @b{)QLOAD}, @b{)OFF}, @b{)RESET}, @b{)SAVE}, and
@@ -6423,11 +6617,8 @@ If @b{A} ends the session (or clears the workspace), then the result or
 error of @b{B} is lost, like with a @b{finally} block that calls
 @b{exit()}.
 
-@b{Note:} a @b{)SAVE} executed via @b{⍎} (and thus also in @b{A} of
-@b{⎕EA} or @b{⎕EB}) saves the State Indicator entry of the statement
-that executed it. After a later @b{)LOAD}, @b{)SI} shows that entry as
-@b{*} and @b{)CHECK} reports that the SI is not cleared; @b{)SIC}
-removes it.
+@b{A} of @b{⎕EA} and of @b{⎕EB} can therefore not execute @b{)CONTINUE},
+@b{)DUMP}, or @b{)SAVE} either (see above).
 
 @c ----------------------------------------------------------------------------
 @node ⎕ENV - Environment Variables

@@ -1,0 +1,855 @@
+⍝ Quad_CR55.tc
+⍝ ----------------------------------
+⍝ 55 ⎕CR B: push the )SI entries stored by 54 ⎕CR again. The names of
+⍝ the variables made by 54 ⎕CR depend on the variables that exist.
+      ⍝
+      ⍝ 1. a function called by another function
+      ⍝
+      )SIC
+
+
+∇Z←CR55_F B;K
+ K←B×10
+ Z←K÷D
+∇
+
+
+∇Z←A CR55_G B;L
+ L←'local L'
+ Z←A+CR55_F B
+∇
+
+
+      K←'global K'
+
+
+      D←0
+
+
+      1 CR55_G 2 3
+DOMAIN ERROR
+CR55_F[2]  Z←K÷D
+             ^^
+
+
+      T1←54 ⎕CR 1
+
+
+      T2←54 ⎕CR 2
+
+
+      )SIC
+
+
+      K
+global K
+
+
+      55 ⎕CR T1 T2
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_G[2]  Z←A+CR55_F B
+           ^
+*  55 ⎕CR T1 T2
+   ^
+
+
+      K
+20 30
+
+
+      L
+local L
+
+
+      ⎕ET
+5 4
+
+
+      ⎕EM
+DOMAIN ERROR    
+CR55_F[2]  Z←K÷D
+             ^^ 
+
+
+      D←5
+
+
+      →⎕LC
+5 7
+
+
+      )SIS
+
+
+      K
+global K
+
+
+      ⍝
+      ⍝ the result of the oldest function is the result of 55 ⎕CR
+      ⍝
+      X←55 ⎕CR T1 T2
+
+
+      →⎕LC
+
+
+      X
+5 7
+
+
+      ⍝
+      ⍝ 2. ⎕IO, nested values, labels, and a pending index
+      ⍝
+∇Z←CR55_H B;⎕IO;N
+ ⎕IO←0
+ N←⊂1 2
+L1: Z←B[1÷D;0]
+∇
+
+
+      D←0
+
+
+      CR55_H 3 3⍴⍳9
+DOMAIN ERROR
+CR55_H[3]  L1: Z←B[1÷D;0]
+                   ^^
+
+
+      T3←54 ⎕CR 1
+
+
+      )SIC
+
+
+      55 ⎕CR T3
+
+
+      )SIS
+CR55_H[3]  L1: Z←B[1÷D;0]
+                   ^^
+*  55 ⎕CR T3
+   ^
+
+
+      ⎕IO
+0
+
+
+      N
+ 1 2 
+
+
+      ⍴N
+
+
+
+      L1
+3
+
+
+      D←1
+
+
+      →⎕LC
+4
+
+
+      ⎕IO
+1
+
+
+      ⍝
+      ⍝ 3. a defined operator
+      ⍝
+∇Z←(LO CR55_OP) B
+ Z←LO B÷D
+∇
+
+
+      D←0
+
+
+      -CR55_OP 4
+DOMAIN ERROR
+CR55_OP[1]  Z←LO B÷D
+                 ^^
+
+
+      T4←54 ⎕CR 1
+
+
+      )SIC
+
+
+      55 ⎕CR T4
+
+
+      )SIS
+CR55_OP[1]  Z←LO B÷D
+                 ^^
+*  55 ⎕CR T4
+   ^
+
+
+      D←2
+
+
+      →⎕LC
+¯2
+
+
+      ⍝
+      ⍝ 4. a variable with members E1, E2, ... (as )DUMP writes them) stands
+      ⍝    for the entries in these members
+      ⍝
+      D←0
+
+
+      S55.E1←⍎T1
+
+
+      S55.E2←⍎T2
+
+
+      55 ⎕CR 'S55'
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_G[2]  Z←A+CR55_F B
+           ^
+*  55 ⎕CR 'S55'
+   ^
+
+
+      K
+20 30
+
+
+      D←5
+
+
+      →⎕LC
+5 7
+
+
+      ⍝ mixed with the name of a single entry
+      )ERASE S55
+
+
+      S55.E1←⍎T1
+
+
+      D←0
+
+
+      55 ⎕CR 'S55' T2
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_G[2]  Z←A+CR55_F B
+           ^
+*  55 ⎕CR 'S55' T2
+   ^
+
+
+      D←5
+
+
+      →⎕LC
+5 7
+
+
+      ⍝ E0: an immediate execution line, which replaces the statement that
+      ⍝ calls 55 ⎕CR (so that the rest of the line, here 10×, is executed)
+      D←0
+
+
+      10×1 CR55_G 2 3
+DOMAIN ERROR
+CR55_F[2]  Z←K÷D
+             ^^
+
+
+      U0←54 ⎕CR 0
+
+
+      U1←54 ⎕CR 1
+
+
+      U2←54 ⎕CR 2
+
+
+      )SIC
+
+
+      )ERASE S55
+
+
+      S55.E0←⍎U0
+
+
+      S55.E1←⍎U1
+
+
+      S55.E2←⍎U2
+
+
+      55 ⎕CR 'S55'
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_G[2]  Z←A+CR55_F B
+           ^
+*  10×1 CR55_G 2 3
+   ^
+
+
+      D←5
+
+
+      →⎕LC
+50 70
+
+
+      ⍝ an immediate execution line must be the first entry. Alone (without
+      ⍝ entries above it), it must have failed
+      55 ⎕CR U1 U0
+DOMAIN ERROR+
+      55 ⎕CR U1 U0
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: only the first )SI entry can be one of immediate execution
+
+
+      55 ⎕CR ,⊂U0
+DOMAIN ERROR+
+      55 ⎕CR,⊂U0
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: the last )SI entry was not interrupted by an error
+
+
+      ⍝ the body of the line must be the one made from its text
+      )ERASE S55
+
+
+      S55.E0←⍎U0
+
+
+      S55.E1←⍎U1
+
+
+      S55.E2←⍎U2
+
+
+      S55.E0.executable.body.B1.value←99
+
+
+      55 ⎕CR 'S55'
+DOMAIN ERROR+
+      55 ⎕CR 'S55'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: the body of 10×1 CR55_G 2 3 has changed (e.g. by a different version of GNU APL)
+
+
+      ⎕EX ⊃U0 U1 U2
+1 1 1
+
+
+      ⍝ errors
+      )ERASE S55
+
+
+      S55.E1←1
+
+
+      55 ⎕CR 'S55'
+DOMAIN ERROR+
+      55 ⎕CR 'S55'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: member E1 is not a structured value
+
+
+      )ERASE S55
+
+
+      S55.E1←⍎T1
+
+
+      S55.E3←⍎T2
+
+
+      55 ⎕CR 'S55'
+DOMAIN ERROR+
+      55 ⎕CR 'S55'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: S55 has members other than E1 ... E1
+
+
+      )ERASE S55
+
+
+      S55.foo←⍎T1
+
+
+      55 ⎕CR 'S55'
+DOMAIN ERROR+
+      55 ⎕CR 'S55'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: S55 has neither a member level nor E0 or E1
+
+
+      )ERASE S55
+
+
+      ⍝
+      ⍝ 5. derived functions: CR55_F¨ (made by CR55_E2) is passed as operand
+      ⍝    to CR55_OP2. 55 ⎕CR creates it again in the entry of CR55_E2, and
+      ⍝    the local LO of CR55_OP2 refers to it
+      ⍝
+      )SIC
+
+
+∇Z←(LO CR55_OP2) B
+ Z←LO B
+∇
+
+
+∇Z←CR55_E2 B
+ Z←(CR55_F¨) CR55_OP2 B
+∇
+
+
+      D←0
+
+
+      CR55_E2 1 2
+DOMAIN ERROR
+CR55_F[2]  Z←K÷D
+             ^^
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_OP2[1]  Z←LO B
+             ^
+CR55_E2[1]  Z←(CR55_F¨) CR55_OP2 B
+            ^
+*  CR55_E2 1 2
+   ^
+
+
+      V0←54 ⎕CR 0
+
+
+      V1←54 ⎕CR 1
+
+
+      V2←54 ⎕CR 2
+
+
+      V3←54 ⎕CR 3
+
+
+      V4←54 ⎕CR 4
+
+
+      )SIC
+
+
+      55 ⎕CR V0 V1 V2 V3 V4
+
+
+      )SIS
+CR55_F[2]  Z←K÷D
+             ^^
+CR55_OP2[1]  Z←LO B
+             ^
+CR55_E2[1]  Z←(CR55_F¨) CR55_OP2 B
+            ^
+*  CR55_E2 1 2
+   ^
+
+
+      D←5
+
+
+      →⎕LC
+2 4
+
+
+      ⍝ the derived function must be in an entry that is restored too
+      55 ⎕CR V2 V3 V4
+DOMAIN ERROR+
+      55 ⎕CR V2 V3 V4
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: a derived function of the )SI entry at level 1, which is not restored
+
+
+      ⎕EX ⊃V0 V1 V2 V3 V4
+1 1 1 1 1
+
+
+      ⍝
+      ⍝ 6. errors
+      ⍝
+      55 ⎕CR T1
+DOMAIN ERROR+
+      55 ⎕CR T1
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: the last )SI entry was not interrupted by an error
+
+
+      55 ⎕CR T2 T1
+DOMAIN ERROR+
+      55 ⎕CR T2 T1
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: an )SI entry (but the last) has not called a function
+
+
+      55 ⎕CR 'D'
+DOMAIN ERROR+
+      55 ⎕CR 'D'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: D is not a variable made by 54 ⎕CR
+
+
+      55 ⎕CR 'NIX_CR55'
+DOMAIN ERROR+
+      55 ⎕CR 'NIX_CR55'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: NIX_CR55 is not a variable made by 54 ⎕CR
+
+
+      55 ⎕CR 1 1⍴'D'
+RANK ERROR
+      55 ⎕CR 1 1⍴'D'
+      ^  ^
+
+
+      55 ⎕CR ⍬
+LENGTH ERROR
+      55 ⎕CR⍬
+      ^  ^
+
+
+      ⍎'55 ⎕CR T2'
+DOMAIN ERROR+
+      55 ⎕CR T2
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B is only allowed in immediate execution
+
+
+      )SIC
+
+
+      ⎕FX 'Z←CR55_F B;K' 'K←B×10' 'Z←K÷D+0'
+CR55_F
+
+
+      55 ⎕CR T2
+DOMAIN ERROR+
+      55 ⎕CR T2
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: function CR55_F was changed
+
+
+      ⎕CR[55] T2
+DOMAIN ERROR+
+      ⎕CR[55]T2
+      ^
+
+
+      )MORE
+55 ⎕CR B: function CR55_F was changed
+
+
+      ⍝
+      ⍝ 7. a named lambda, ⍎, and a macro (here: of CR55_F¨), and errors in
+      ⍝    their 54 ⎕CR values
+      ⍝
+      )SIC
+
+
+      D←0
+
+
+      CR55_LAM←{⍵÷D}
+
+
+      CR55_LAM 4
+DOMAIN ERROR
+CR55_LAM[1]  λ←⍵÷D
+               ^^
+
+
+      )SIS
+CR55_LAM[1]  λ←⍵÷D
+               ^^
+*  CR55_LAM 4
+   ^
+
+
+      W0←54 ⎕CR 0
+
+
+      W1←54 ⎕CR 1
+
+
+      )SIC
+
+
+      55 ⎕CR W0 W1
+
+
+      )SIS
+CR55_LAM[1]  λ←⍵÷D
+               ^^
+*  CR55_LAM 4
+   ^
+
+
+      ⎕R←2
+
+
+      →''
+2
+
+
+      )SIC
+
+
+      {⍵÷D} 4
+DOMAIN ERROR
+λ1[1]  λ←⍵÷D
+         ^^
+
+
+      W2←54 ⎕CR 1
+
+
+      )SIC
+
+
+      WW←⍎W2
+
+
+      WW.executable.function.kind
+lambda
+
+
+      WW.executable.function.text←1 2
+
+
+      55 ⎕CR 'WW'
+DOMAIN ERROR+
+      55 ⎕CR 'WW'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: bad text of lambda λ1
+
+
+      )SIC
+
+
+      )ERASE WW
+
+
+      ⍎'1÷D'
+DOMAIN ERROR
+      1÷D
+      ^^
+
+
+      )SIS
+**        1÷D
+**        ^^
+*  ⍎'1÷D'
+   ^
+
+
+      X0←54 ⎕CR 0
+
+
+      X1←54 ⎕CR 1
+
+
+      )SIC
+
+
+      55 ⎕CR X0 X1
+
+
+      )SIS
+**        1÷D
+**        ^^
+*  ⍎'1÷D'
+   ^
+
+
+      ⎕R←4
+
+
+      →''
+0.25
+
+
+      )SIC
+
+
+      CR55_F¨1 2
+DOMAIN ERROR
+CR55_F[2]  Z←K÷D+0
+             ^^
+
+
+      )SIS
+CR55_F[2]  Z←K÷D+0
+             ^^
+*  CR55_F¨1 2
+   ^
+
+
+      M0←54 ⎕CR 0
+
+
+      M1←54 ⎕CR 1
+
+
+      M2←54 ⎕CR 2
+
+
+      )SIC
+
+
+      55 ⎕CR M0 M1 M2
+
+
+      )SIS
+CR55_F[2]  Z←K÷D+0
+             ^^
+*  CR55_F¨1 2
+   ^
+
+
+      D←5
+
+
+      →⎕LC
+2 4
+
+
+      D←0
+
+
+      MM←⍎M1
+
+
+      MM.executable.function.macro_num←9999
+
+
+      55 ⎕CR 'MM'
+DOMAIN ERROR+
+      55 ⎕CR 'MM'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: bad macro number 9999
+
+
+      )SIC
+
+
+      FF←⍎M2
+
+
+      FF.locals.L2.name←'KK'
+
+
+      55 ⎕CR M0 M1 'FF'
+DOMAIN ERROR+
+      55 ⎕CR M0 M1 'FF'
+      ^  ^
+
+
+      )MORE
+55 ⎕CR B: no local B
+
+
+      ⎕EX ⊃W0 W1 W2 X0 X1 M0 M1 M2
+1 1 1 1 1 1 1 1
+
+
+      ⎕EX ⊃'W0' 'W1' 'W2' 'X0' 'X1' 'M0' 'M1' 'M2' 'MM' 'FF'
+1 1 1 1 1 1 1 1 1 1
+
+
+
+
+      ⍝ the variables made by 54 ⎕CR are temporary
+      ⎕EX ⊃T1 T2 T3 T4
+1 1 1 1
+
+
+      )SIC
+
+
+      )CHECK
+OK      - no stale functions
+OK      - no stale values
+OK      - no stale indices
+OK      - no duplicate parents
+
