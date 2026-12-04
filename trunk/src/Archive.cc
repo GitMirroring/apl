@@ -382,7 +382,14 @@ ShapeItem done_count = 0;
    do_indent();
    outf << "<!-- APL system variables... -->" << endl;
 
-#define rw_sv_def(x, _str, _txt) save_Symbol(Workspace::get_v_ ## x());
+   // ⎕LO and ⎕RO (newer than most others) have no value of their own (they
+   // read the )SI): they are not saved, so that older interpreters do not
+   // warn about them. Unless localized (then their levels are needed).
+   //
+#define rw_sv_def(x, _str, _txt)                                          \
+   if ((ID_ ## x != ID_Quad_LO && ID_ ## x != ID_Quad_RO) ||               \
+       Workspace::get_v_ ## x().value_stack_size() > 1)                    \
+      save_Symbol(Workspace::get_v_ ## x());
 #define ro_sv_def(x, _str, _txt) save_Symbol(Workspace::get_v_ ## x());
 #include "SystemVariable.def"
 
@@ -2127,7 +2134,10 @@ bool ravels_checked = false;
                 bool found = false;
                 loop(k, 4)
                    {
-                     const UCS_string ent_k(UTF8_string(ent[k]));
+                     // not ent_k(UTF8_string(ent[k])), which clang reads
+                     // as a function declaration ("most vexing parse")
+                     const UTF8_string ent_utf(ent[k]);
+                     const UCS_string ent_k(ent_utf);
                      if (e + ent_k.ssize() <= esc.ssize() &&
                          UCS_string(esc, e, ent_k.size()) == ent_k)
                         {

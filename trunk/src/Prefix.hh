@@ -183,6 +183,29 @@ public:
    /// @param function output: name of the function whose axis arg is returned
    Value_P * locate_X(UCS_string & function) const;
 
+   /// locate the left (\b right = false) or right operand of the operator
+   /// of the failed phrase (for ⎕LO and ⎕RO). Return -1 for a flat phrase
+   /// LO M B (the operand is at0()), the position of the derived function D
+   /// that contains the operand (e.g. A D B), -3 for the right operand of a
+   /// monadic operator (\b function then describes it, e.g. "derived function
+   /// (÷ /)"), or -2 if there is none. \b function is set to the name of the
+   /// failed function (if any).
+   int locate_operand(bool right, UCS_string & function,
+                      const DerivedFunction * & D) const;
+
+   /// return the operand of the operator of the failed phrase (TOK_VOID if
+   /// none, and then \b monadic_op tells if the operator is monadic and
+   /// \b function is its name), see locate_operand()
+   Token get_operand(bool right, UCS_string & function,
+                     bool & monadic_op) const;
+
+   /// set the operand of the operator of the failed phrase: a value operand
+   /// to \b B, or a function operand to the function named by \b B
+   void set_operand(bool right, Value_P B);
+
+   /// return the function named by the string \b B (for ⎕LO and ⎕RO)
+   static cFunction_P function_named(const cValue & B, const char * quad);
+
    /// return the current monadic function (if any)
    const Function * get_dyadic_fun() const
       { return at1().get_ValueType() == TV_FUN ? at1().get_function() : 0; }

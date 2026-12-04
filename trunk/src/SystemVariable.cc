@@ -551,6 +551,55 @@ Quad_L::get_apl_value() const
    VALUE_ERROR;
 }
 //════════════════════════════════════════════════════════════════════════════
+Quad_Operand::Quad_Operand(Id id, bool _right)
+ : NL_SystemVariable(id),
+   right(_right)
+{
+   Symbol::assign(IntScalar(0, LOC), false, LOC);
+}
+//────────────────────────────────────────────────────────────────────────────
+void
+Quad_Operand::assign(Value_P B, bool clone, const char * loc)
+{
+   // the same )SI entry as get_apl_value() (and as ⎕L, ⎕R, and ⎕X)
+   //
+StateIndicator * si = Workspace::SI_top_error(true);
+   if (si == 0)   return;
+
+   // ignore assignments if error was SYNTAX ERROR or VALUE ERROR
+   //
+   if (StateIndicator::get_error(si).is_syntax_or_value_error())   return;
+
+   si->set_operand(right, B);
+}
+//────────────────────────────────────────────────────────────────────────────
+Value_P
+Quad_Operand::get_apl_value() const
+{
+const char * quad = right ? "⎕RO" : "⎕LO";
+   if (StateIndicator * si = Workspace::SI_top_error(true))
+      {
+        UCS_string function;
+        bool monadic_op = false;
+        const Token operand = si->get_operand(right, function, monadic_op);
+        if (operand.is_apl_val())   return operand.get_apl_val();
+        if (operand.is_function())
+           return Value_P(operand.get_function()->get_name(), LOC);
+
+        if (monadic_op)
+           MORE_ERROR() << quad << ": no right operand of " << function;
+        else if (function.size())
+           MORE_ERROR() << quad << ": no " << (right ? "right" : "left")
+                        << " operand of function " << function;
+        else
+           MORE_ERROR() << quad << ": no function";
+        VALUE_ERROR;
+      }
+
+   MORE_ERROR() << quad << ": no )SI line with a matching error";
+   VALUE_ERROR;
+}
+//════════════════════════════════════════════════════════════════════════════
 Quad_LC::Quad_LC()
    : RO_SystemVariable(ID_Quad_LC)
 {

@@ -595,6 +595,11 @@ StateIndicator::has_LRX(char which)
 UCS_string function;
    if (which == 'L')   return current_stack.locate_L(function) != 0;
    if (which == 'R')   return current_stack.locate_R(function) != 0;
+   if (which == 'l' || which == 'r')   // ⎕LO or ⎕RO
+      {
+        const DerivedFunction * D = 0;
+        return current_stack.locate_operand(which == 'r', function, D) >= -1;
+      }
    return current_stack.locate_X(function) != 0;
 }
 //────────────────────────────────────────────────────────────────────────────

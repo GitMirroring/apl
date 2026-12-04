@@ -82,7 +82,7 @@ CLEAR WS
 
       )MORE
 workspace file ³
-corrupt workspace: Ravel vid=2147483647 out of range (0..24)
+corrupt workspace: Ravel vid=2147483647 out of range (0..26)
 
 
       ZZ3 (P↑D0),'-2147483649',(Q+1)↓D0
@@ -97,7 +97,7 @@ corrupt workspace: Ravel vid=2147483647 out of range (0..24)
 
       )MORE
 workspace file ³
-corrupt workspace: Ravel vid=¯2147483649 out of range (0..24)
+corrupt workspace: Ravel vid=¯2147483649 out of range (0..26)
 
 
       X

@@ -6919,6 +6919,47 @@ is large.
 
 
 @c ----------------------------------------------------------------------------
+@node ⎕LO and ⎕RO - Left and Right Operand
+@section ⎕LO and ⎕RO - Left and Right Operand
+
+The system variables @b{⎕L}, @b{⎕R}, and @b{⎕X} are the left argument, the
+right argument, and the axis of the primitive function that has failed (in
+the newest @b{)SI} entry with an error). Assigning them changes the failed
+phrase, so that e.g. @b{→''} continues it with the new values.
+
+As a GNU APL extension, @b{⎕LO} and @b{⎕RO} are the left and right
+@i{operand} of the operator in the failed phrase. That phrase is either
+@b{A D B} (or @b{D B}) where @b{D} is a derived function like @b{+.×} or
+@b{÷/}, or a monadic operator with a value operand like @b{5¨1 2} (where
+@b{⎕LO} is @b{5} and there is no @b{⎕L}).
+
+@itemize
+@item A function operand is read as its name, e.g. @b{'+'} or @b{'FOO'}. It
+      is assigned the name of a function: a primitive function, a system
+      function, or a defined function, lambda, or native function (but not
+      a derived function like @b{'+.×'}).
+@item A value operand (e.g. @b{2} in @b{÷⍣2}) is read and assigned like
+      @b{⎕L} and @b{⎕R}.
+@end itemize
+
+For example:
+
+@example
+      1 2 +.÷ 0 1
+DOMAIN ERROR
+      1 2+.÷0 1
+      ^  ^
+      ⎕LO ⎕RO
+ + ÷
+      ⎕RO←'×'
+      →''
+2
+@end example
+
+Like for @b{⎕L} and @b{⎕R}, an assignment is ignored if the failed phrase has
+no such operand, and @b{⎕LO} and @b{⎕RO} are neither )SAVEd nor )DUMPed.
+
+@c ----------------------------------------------------------------------------
 @node ⎕MAP - Map Value
 @section ⎕MAP  - Map Value
 

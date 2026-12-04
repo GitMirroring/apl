@@ -1329,10 +1329,13 @@ int variable_count = 0;
 /// Read/Write System Variable
 #define ro_sv_def(x, _str, _txt)
 /// Read-Only System Variable
-// ⎕L, ⎕R, and ⎕X belong to the SI, which is not dumped (Bugs38 #115)
+// ⎕L, ⎕R, ⎕X, ⎕LO, and ⎕RO belong to the SI, which is not dumped
+// (Bugs38 #115)
 #define rw_sv_def(x, _str, _txt) if (ID_ ## x != ID_Quad_SYL &&   \
                                      ID_ ## x != ID_Quad_L   &&   \
                                      ID_ ## x != ID_Quad_R   &&   \
+                                     ID_ ## x != ID_Quad_LO  &&   \
+                                     ID_ ## x != ID_Quad_RO  &&   \
                                      ID_ ## x != ID_Quad_X)       \
    { get_v_ ## x().dump(*sout);   ++variable_count; }
 #include "SystemVariable.def"

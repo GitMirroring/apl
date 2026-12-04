@@ -202,6 +202,16 @@ public:
    /// return the right arg (and set \b function)
    Value_P get_R(UCS_string & function) const;
 
+   /// return the left (\b right = false) or right operand of the operator
+   /// of the failed phrase (TOK_VOID if none), for ⎕LO and ⎕RO
+   Token get_operand(bool right, UCS_string & function,
+                     bool & monadic_op) const
+      { return current_stack.get_operand(right, function, monadic_op); }
+
+   /// set the left or right operand of the operator of the failed phrase
+   void set_operand(bool right, Value_P B)
+      { current_stack.set_operand(right, B); }
+
    /// return axis arg (and set \b function)
    Value_P get_X(UCS_string & function) const;
 

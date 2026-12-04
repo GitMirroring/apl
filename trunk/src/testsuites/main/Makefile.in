@@ -482,6 +482,7 @@ dist_noinst_DATA = \
         Quad_JSON.tc                                  \
         Quad_L.tc                                     \
         Quad_LC.tc                                    \
+        Quad_LO_RO.tc                                 \
         Quad_LX.tc                                    \
         Quad_MAP.tc                                   \
         Quad_MX.tc                                    \

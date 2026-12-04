@@ -34,6 +34,7 @@
 #include "Prefix.hh"
 #include "StateIndicator.hh"
 #include "Symbol.hh"
+#include "Tokenizer.hh"
 #include "UserFunction.hh"
 #include "ValueHistory.hh"
 #include "Workspace.hh"
@@ -386,6 +387,16 @@ Prefix::locate_L(UCS_string & function) const
         return 0;
       }
 
+   // LO M B (e.g. 5¨1 2): the value left of the monadic operator M is its
+   // operand ⎕LO and not a left argument (but A/B and A\B are functions)
+   //
+   if (ssize() >= 3 && at1().get_Class() == TC_OPER1 &&
+       !at1().is_SLASH_or_BACKSLASH())
+      {
+        function = at1().get_function()->get_name();
+        return 0;
+      }
+
    if (ssize() > 1 && at1().get_ValueType() == TV_FUN)
       {
         function = at1().get_function()->get_name();
@@ -470,6 +481,164 @@ Prefix::locate_X(UCS_string & function) const
        }
 
    return 0;
+}
+//────────────────────────────────────────────────────────────────────────────
+int
+Prefix::locate_operand(bool right, UCS_string & function,
+                       const DerivedFunction * & D) const
+{
+   /* ⎕LO and ⎕RO: the operands of the operator of the failed phrase, which
+      is either:
+
+      A. flat: LO M B or LO M [X] B, e.g. 5 OP1 1 (a monadic operator with
+         a value operand, applied right away), or
+      B. A D B or D B where the function D is a derived function, e.g. the
+         +.× in 1 2 3 +.× 4 5. The operands are those of D.
+    */
+   D = 0;
+   if (ssize() < 2)   return -2;
+
+   // A. flat (but not A/B or A\B, where / and \ are functions)
+   //
+   if (ssize() >= 3                         &&
+       at1().get_Class() == TC_OPER1        &&
+       !at1().is_SLASH_or_BACKSLASH()       &&
+       at0().get_Class() == TC_VALUE)
+      {
+        function = at1().get_function()->get_name();
+        if (!right)   return -1;
+
+        // a monadic operator has no right operand
+        //
+        function = UCS_string(UTF8_string("monadic operator ")) + function;
+        return -3;
+      }
+
+   // B. the failed function is at0() (in F B) or at1() (in A F B)
+   //
+int pos = -1;
+   if (at0().get_ValueType() == TV_FUN)        pos = 0;
+   else if (at1().get_ValueType() == TV_FUN)   pos = 1;
+   if (pos == -1)   return -2;
+
+cFunction_P fun = at(pos).get_token().get_function();
+   if (fun == 0)   return -2;
+   function = fun->get_name();
+   if (!fun->is_derived())   return -2;
+
+const DerivedFunction * derived = static_cast<const DerivedFunction *>(fun);
+const Token & operand = right ? derived->get_RO_token()
+                              : derived->get_LO_token();
+   if (operand.get_tag() == TOK_VOID)   // e.g. F[X], or the RO of F¨
+      {
+        // the right operand of a monadic operator (e.g. ⎕RO of F¨)
+        //
+        if (right && derived->get_LO_token().get_tag() != TOK_VOID &&
+            derived->get_OPER())
+           {
+             function = UCS_string(UTF8_string("derived function ")) +
+                        derived->get_name();
+             return -3;
+           }
+        return -2;
+      }
+
+   D = derived;
+   return pos;
+}
+//────────────────────────────────────────────────────────────────────────────
+Token
+Prefix::get_operand(bool right, UCS_string & function, bool & monadic_op) const
+{
+const DerivedFunction * D = 0;
+const int pos = locate_operand(right, function, D);
+   monadic_op = pos == -3;
+   if (pos == -1)   return at0();
+   if (pos >= 0)    return right ? D->get_RO_token() : D->get_LO_token();
+   return Token();   // TOK_VOID: no such operand
+}
+//────────────────────────────────────────────────────────────────────────────
+void
+Prefix::set_operand(bool right, Value_P B)
+{
+UCS_string function;
+const DerivedFunction * D = 0;
+const int pos = locate_operand(right, function, D);
+   if (pos < -1)   return;   // ignored (like ⎕L without a left argument)
+
+const char * quad = right ? "⎕RO" : "⎕LO";
+const Token & old_operand = pos == -1 ? at0()
+                          : right ? D->get_RO_token() : D->get_LO_token();
+
+   // a value operand is set like ⎕L or ⎕R, a function operand to the
+   // function named by B
+   //
+const Token new_operand = old_operand.is_apl_val()
+                        ? Token(TOK_APL_VALUE1, B)
+                        : function_named(*B, quad)->get_token();
+
+   if (pos == -1)   // A. flat: replace the operand itself
+      {
+        replace_at(0, new_operand);
+        return;
+      }
+
+   // B. replace the derived function by a new one with the new operand (in
+   // the fun_oper_cache of this )SI entry, like the original one)
+   //
+const Token & LO = right ? D->get_LO_token() : new_operand;
+const Token & RO = right ? new_operand : D->get_RO_token();
+Value_P X;
+   if (const cValue * axis = D->get_AXIS())   X = CLONE(axis, LOC);
+
+DerivedFunction * new_D =
+   get_fun_oper_slot(LO.get_tag() == TOK_VOID ? 0 : &LO, D->get_OPER(),
+                     RO.get_tag() == TOK_VOID ? 0 : &RO, X, LOC);
+
+   replace_at(pos, Token(at(pos).get_tag(), new_D));
+}
+//────────────────────────────────────────────────────────────────────────────
+cFunction_P
+Prefix::function_named(const cValue & B, const char * quad)
+{
+   // B is the name of a function: a primitive function (e.g. '+'), a system
+   // function (e.g. '⎕FX'), or a defined function, lambda, or native function
+   //
+cFunction_P fun = 0;
+   if (B.is_char_string() || B.is_char_scalar())
+      {
+        UCS_string name(B);
+        name.remove_leading_and_trailing_whitespaces();
+        Token_string tos;
+        try
+           {
+             const Tokenizer tokenizer(PM_EXECUTE, LOC, false);
+             tokenizer.tokenize(name, tos);
+           }
+        catch (...)   { tos.clear(); }
+
+        if (tos.size() == 1)
+           {
+             const Token & tok = tos[0].get_token();
+             if (tok.get_ValueType() == TV_FUN    &&
+                 tok.get_Class() != TC_OPER1      &&
+                 tok.get_Class() != TC_OPER2)        fun = tok.get_function();
+             else if (tok.get_Class() == TC_SYMBOL)
+                {
+                  const Symbol * sym = tok.get_sym_ptr();
+                  if (sym->get_NC() == NC_FUNCTION)  fun = sym->get_function();
+                }
+           }
+      }
+
+   if (fun == 0)
+      {
+        MORE_ERROR() << quad << "←B: B must be the name of a function (e.g. "
+                     << "'+' or 'FOO'), since the operand is a function";
+        DOMAIN_ERROR;
+      }
+
+   return fun;
 }
 //────────────────────────────────────────────────────────────────────────────
 

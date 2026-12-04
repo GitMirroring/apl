@@ -1498,6 +1498,18 @@ public:
    /// fewer than PACKED_MINIMUM_LENGHT elements.  Safe to call multiple times.
    void try_pack(bool force = false);
 
+protected:
+   /// set the type of a ravel whose \b N characters were written as packed
+   /// uint16_t (\b t = RPT_UNICODE16) or Unicode (\b t = RPT_UNICODE32)
+   void commit_packed_chars(RavelType t, ShapeItem N);
+
+   /// initialize the ravel with the \b N characters char_at(0) ...: packed
+   /// right away if try_pack() would pack them, otherwise as CharCells
+   template<typename T>
+   void init_char_ravel(ShapeItem N, const T & char_at);
+
+public:
+
    /// upgrade an already RPT_UNICODE16-packed, heap-allocated ravel to the
    /// MemberNameRavel vtable (see its class comment in Ravel.hh). Intended
    /// to be called right after try_pack(true) when constructing a

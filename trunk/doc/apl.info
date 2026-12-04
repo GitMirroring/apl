@@ -982,6 +982,7 @@ There are a few hopefully useful features in GNU APL:
 * ⎕FFT - Fast Fourier Transform::
 * ⎕GTK - GTK Interface::
 * ⎕JSON - JSON Parsing::
+* ⎕LO and ⎕RO - Left and Right Operand::
 * ⎕MAP - Map Value::
 * ⎕MX - Matrix/Statistics::
 * ⎕PLOT - Plot Data::
@@ -6787,7 +6788,7 @@ manual and has therefore been put into a separate document.  See:
 HOWTOs/Quad-GTK.html.
 
 
-File: apl.info,  Node: ⎕JSON - JSON Parsing,  Next: ⎕MAP - Map Value,  Prev: ⎕GTK - GTK Interface,  Up: Non-standard GNU APL Features
+File: apl.info,  Node: ⎕JSON - JSON Parsing,  Next: ⎕LO and ⎕RO - Left and Right Operand,  Prev: ⎕GTK - GTK Interface,  Up: Non-standard GNU APL Features
 
 2.40 ⎕JSON - JSON Parsing
 =========================
@@ -6842,9 +6843,47 @@ Z←A ⎕JSON B performs one of the following conversions:
      the number of keys in Z is large.
 
 
-File: apl.info,  Node: ⎕MAP - Map Value,  Next: ⎕MX - Matrix/Statistics,  Prev: ⎕JSON - JSON Parsing,  Up: Non-standard GNU APL Features
+File: apl.info,  Node: ⎕LO and ⎕RO - Left and Right Operand,  Next: ⎕MAP - Map Value,  Prev: ⎕JSON - JSON Parsing,  Up: Non-standard GNU APL Features
 
-2.41 ⎕MAP - Map Value
+2.41 ⎕LO and ⎕RO - Left and Right Operand
+=========================================
+
+The system variables ⎕L, ⎕R, and ⎕X are the left argument, the right
+argument, and the axis of the primitive function that has failed (in the
+newest )SI entry with an error).  Assigning them changes the failed
+phrase, so that e.g.  →” continues it with the new values.
+
+   As a GNU APL extension, ⎕LO and ⎕RO are the left and right operand of
+the operator in the failed phrase.  That phrase is either A D B (or D B)
+where D is a derived function like +.× or ÷/, or a monadic operator with
+a value operand like 5¨1 2 (where ⎕LO is 5 and there is no ⎕L).
+
+   • A function operand is read as its name, e.g.  ’+’ or ’FOO’.  It is
+     assigned the name of a function: a primitive function, a system
+     function, or a defined function, lambda, or native function (but
+     not a derived function like ’+.×’).
+   • A value operand (e.g.  2 in ÷⍣2) is read and assigned like ⎕L and
+     ⎕R.
+
+   For example:
+
+           1 2 +.÷ 0 1
+     DOMAIN ERROR
+           1 2+.÷0 1
+           ^  ^
+           ⎕LO ⎕RO
+      + ÷
+           ⎕RO←'×'
+           →''
+     2
+
+   Like for ⎕L and ⎕R, an assignment is ignored if the failed phrase has
+no such operand, and ⎕LO and ⎕RO are neither )SAVEd nor )DUMPed.
+
+
+File: apl.info,  Node: ⎕MAP - Map Value,  Next: ⎕MX - Matrix/Statistics,  Prev: ⎕LO and ⎕RO - Left and Right Operand,  Up: Non-standard GNU APL Features
+
+2.42 ⎕MAP - Map Value
 =====================
 
 ⎕MAP changes the ravel items of its right argument according to a
@@ -6939,7 +6978,7 @@ these cases, A ⎕MAP B also accepts a vector instead of a N×2 matrix:
 
 File: apl.info,  Node: ⎕MX - Matrix/Statistics,  Next: ⎕PLOT - Plot Data,  Prev: ⎕MAP - Map Value,  Up: Non-standard GNU APL Features
 
-2.42 ⎕MX - Matrix/Statistics
+2.43 ⎕MX - Matrix/Statistics
 ============================
 
 ⎕MX was kindly contributed by Henrik Moller
@@ -6991,7 +7030,7 @@ argument B of ⎕MX[X] is always mandatory.
 
 File: apl.info,  Node: Determinant,  Next: Cross Product,  Up: ⎕MX - Matrix/Statistics
 
-2.42.1 Determinant
+2.43.1 Determinant
 ------------------
 
 The determinant operation, ⎕MX[1], is monadic and is valid only for
@@ -7004,7 +7043,7 @@ numeric arguments (real or complex) where ⍴⍴B = 2 and (1↑⍴B) = (¯1↑�
 
 File: apl.info,  Node: Cross Product,  Next: Vector Angle,  Prev: Determinant,  Up: ⎕MX - Matrix/Statistics
 
-2.42.2 Cross Product
+2.43.2 Cross Product
 --------------------
 
 The cross product operation, ⎕MX[2], is nomadic.  In monadic form, it
@@ -7037,7 +7076,7 @@ arguments to be numeric and ⍴⍴A = 1, ⍴⍴B = 1, ⍴A = 3, and ⍴B = 3:
 
 File: apl.info,  Node: Vector Angle,  Next: Eigenvector,  Prev: Cross Product,  Up: ⎕MX - Matrix/Statistics
 
-2.42.3 Vector Angle
+2.43.3 Vector Angle
 -------------------
 
 The vector angle operation ⎕MX[3] is dyadic and returns the angle
@@ -7050,7 +7089,7 @@ and ⍴A = ⍴B:
 
 File: apl.info,  Node: Eigenvector,  Next: Eigenvalue,  Prev: Vector Angle,  Up: ⎕MX - Matrix/Statistics
 
-2.42.4 Eigenvector
+2.43.4 Eigenvector
 ------------------
 
 The eigenvector operation, ⎕MX[4], is monadic and returns the complex
@@ -7084,7 +7123,7 @@ eigenvalues.
 
 File: apl.info,  Node: Eigenvalue,  Next: Ident,  Prev: Eigenvector,  Up: ⎕MX - Matrix/Statistics
 
-2.42.5 Eigenvalue
+2.43.5 Eigenvalue
 -----------------
 
 The eigenvalue operation, ⎕MX[5], is also monadic with an argument of
@@ -7124,7 +7163,7 @@ successive eigenvector successively less significant.)
 
 File: apl.info,  Node: Ident,  Next: Rotation,  Prev: Eigenvalue,  Up: ⎕MX - Matrix/Statistics
 
-2.42.6 Ident
+2.43.6 Ident
 ------------
 
 The monadic ident operation, ⎕MX[6], takes a scalar real integer
@@ -7139,7 +7178,7 @@ argument and returns a square identity matrix of that size:
 
 File: apl.info,  Node: Rotation,  Next: Homogeneous transform,  Prev: Ident,  Up: ⎕MX - Matrix/Statistics
 
-2.42.7 Rotation
+2.43.7 Rotation
 ---------------
 
 The rotation operation, ⎕MX[7], is monadic and takes a real or complex
@@ -7152,7 +7191,7 @@ scalar angle and returns a 2-space rotation matrix:
 
 File: apl.info,  Node: Homogeneous transform,  Next: Norm,  Prev: Rotation,  Up: ⎕MX - Matrix/Statistics
 
-2.42.8 Homogeneous transform
+2.43.8 Homogeneous transform
 ----------------------------
 
 The homogeneous operation ⎕MX[8] is dyadic and takes as its left
@@ -7170,7 +7209,7 @@ matrix:
 
 File: apl.info,  Node: Norm,  Next: Randoms,  Prev: Homogeneous transform,  Up: ⎕MX - Matrix/Statistics
 
-2.42.9 Norm
+2.43.9 Norm
 -----------
 
 The monadic norm operation, ⎕MX[9], takes a real or complex non-scalar
@@ -7202,7 +7241,7 @@ direction and the operation gives a DOMAIN ERROR.
 
 File: apl.info,  Node: Randoms,  Next: Covariance,  Prev: Norm,  Up: ⎕MX - Matrix/Statistics
 
-2.42.10 Randoms
+2.43.10 Randoms
 ---------------
 
 The nomadic randoms operation, ⎕MX[10] or ⎕MX[10 x] where x is an
@@ -7261,7 +7300,7 @@ sequences:
 
 File: apl.info,  Node: Covariance,  Next: Correlation,  Prev: Randoms,  Up: ⎕MX - Matrix/Statistics
 
-2.42.11 Covariance
+2.43.11 Covariance
 ------------------
 
 The covariance operation, ⎕MX[11], is nomadic.  In monadic form, it
@@ -7311,7 +7350,7 @@ for a measure that is independent of the scale.
 
 File: apl.info,  Node: Correlation,  Next: Histograms,  Prev: Covariance,  Up: ⎕MX - Matrix/Statistics
 
-2.42.12 Correlation
+2.43.12 Correlation
 -------------------
 
 The correlation operation, ⎕MX[15], is nomadic and takes the same
@@ -7362,7 +7401,7 @@ DOMAIN ERROR is raised.
 
 File: apl.info,  Node: Histograms,  Next: Print,  Prev: Correlation,  Up: ⎕MX - Matrix/Statistics
 
-2.42.13 Histograms
+2.43.13 Histograms
 ------------------
 
 The histogram operation, ⎕MX[12], is dyadic and requires a single
@@ -7386,7 +7425,7 @@ normally distributed samples with a standard deviation of 1.
 
 File: apl.info,  Node: Print,  Prev: Histograms,  Up: ⎕MX - Matrix/Statistics
 
-2.42.14 Print
+2.43.14 Print
 -------------
 
 The print operation, ⎕MX[13], is dyadic and provides an easy way to dump
@@ -7461,7 +7500,7 @@ allows e.g.  for texts before and/or after the value(s) printed by
 
 File: apl.info,  Node: ⎕PLOT - Plot Data,  Next: ⎕PNG - Portable Network Graphics,  Prev: ⎕MX - Matrix/Statistics,  Up: Non-standard GNU APL Features
 
-2.43 ⎕PLOT - Plot Data
+2.44 ⎕PLOT - Plot Data
 ======================
 
 ⎕PLOT is a function for visualizing numerical APL values.  The values to
@@ -7492,7 +7531,7 @@ window size, colors for plot lines, points, and grids, etc.
 
 File: apl.info,  Node: The Plot Data B,  Next: The Plot Attributes A,  Up: ⎕PLOT - Plot Data
 
-2.43.1 The Plot Data B
+2.44.1 The Plot Data B
 ----------------------
 
 The plot data B can be a vector (for a single plot line to be drawn) or
@@ -7513,7 +7552,7 @@ lines can be fine-tuned by overriding the default values (see dyadic A
 
 File: apl.info,  Node: Complex Plot Data B,  Next: Real Plot Data B,  Up: The Plot Data B
 
-2.43.1.1 Complex Plot Data B
+2.44.1.1 Complex Plot Data B
 ............................
 
 If a data item B[N] or B[row;N] is complex, say B[N] = x + iy.  then it
@@ -7540,7 +7579,7 @@ document; in text mode see file doc/PLOT_circle.png):
 
 File: apl.info,  Node: Real Plot Data B,  Prev: Complex Plot Data B,  Up: The Plot Data B
 
-2.43.1.2 Real Plot Data B
+2.44.1.2 Real Plot Data B
 .........................
 
 On the other hand, if a data item B[N] or B[row;N] is real, then it is
@@ -7571,7 +7610,7 @@ part 0.
 
 File: apl.info,  Node: The Plot Attributes A,  Next: Plot Window Handling,  Prev: The Plot Data B,  Up: ⎕PLOT - Plot Data
 
-2.43.2 The Plot Attributes A
+2.44.2 The Plot Attributes A
 ----------------------------
 
 There are a number of attributes like colors, point sizes, line widths,
@@ -7780,7 +7819,7 @@ or _N suffix.
    As of GNU APL 1.9, ⎕PLOT legends may be dragged to other locations
 within a plot window using the usual click and drag GUI technique.
 
-2.43.2.1 Tick formatting (GTK only)
+2.44.2.1 Tick formatting (GTK only)
 ...................................
 
 By default, the ticks on the X, Y, and Z axes show the naked value of
@@ -7845,7 +7884,7 @@ gridZ_variable.
 
 File: apl.info,  Node: Plot Window Handling,  Next: Output File Format,  Prev: The Plot Attributes A,  Up: ⎕PLOT - Plot Data
 
-2.43.3 Plot Window Handling
+2.44.3 Plot Window Handling
 ---------------------------
 
 Each call of ⎕PLOT with some plot data B opens a separate window in the
@@ -7874,7 +7913,7 @@ most systems.
 
 File: apl.info,  Node: Output File Format,  Next: GUI driver,  Prev: Plot Window Handling,  Up: ⎕PLOT - Plot Data
 
-2.43.4 Output File Format
+2.44.4 Output File Format
 -------------------------
 
 Early versions of ⎕PLOT were using libxcb to display the results of
@@ -7901,7 +7940,7 @@ for the libgtk-3 option.
 
 File: apl.info,  Node: GUI driver,  Prev: Output File Format,  Up: ⎕PLOT - Plot Data
 
-2.43.5 GUI driver
+2.44.5 GUI driver
 -----------------
 
 ⎕PLOT provides 3 different ways to generate its output, called GUI
@@ -7991,7 +8030,7 @@ driver.
 
 File: apl.info,  Node: ⎕PNG - Portable Network Graphics,  Next: ⎕PS - Print Style,  Prev: ⎕PLOT - Plot Data,  Up: Non-standard GNU APL Features
 
-2.44 ⎕PNG - Portable Network Graphics
+2.45 ⎕PNG - Portable Network Graphics
 =====================================
 
 Portable Network Graphics is a file format for images, defined in *RFC
@@ -8011,7 +8050,7 @@ files.’
 
 File: apl.info,  Node: The GNU APL Color Model,  Next: Monadic ⎕PNG,  Up: ⎕PNG - Portable Network Graphics
 
-2.44.1 The GNU APL Color Model
+2.45.1 The GNU APL Color Model
 ------------------------------
 
 An image is a rectangular matrix of *Pixels* which makes APL the perfect
@@ -8119,7 +8158,7 @@ for most purposes.
 
 File: apl.info,  Node: Monadic ⎕PNG,  Next: Dyadic ⎕PNG,  Prev: The GNU APL Color Model,  Up: ⎕PNG - Portable Network Graphics
 
-2.44.2 Monadic ⎕PNG
+2.45.2 Monadic ⎕PNG
 -------------------
 
 Monadic ⎕PNG, i.e.  ⎕PNG B is used for 3 purposes:
@@ -8165,7 +8204,7 @@ Monadic ⎕PNG, i.e.  ⎕PNG B is used for 3 purposes:
 
 File: apl.info,  Node: Dyadic ⎕PNG,  Next: APL Examples,  Prev: Monadic ⎕PNG,  Up: ⎕PNG - Portable Network Graphics
 
-2.44.3 Dyadic ⎕PNG
+2.45.3 Dyadic ⎕PNG
 ------------------
 
 Dyadic *A ⎕PNG B* has only one purpose: to store an APL array in the GNU
@@ -8183,7 +8222,7 @@ APL color model into a PNG file.
 
 File: apl.info,  Node: APL Examples,  Prev: Dyadic ⎕PNG,  Up: ⎕PNG - Portable Network Graphics
 
-2.44.4 APL Examples
+2.45.4 APL Examples
 -------------------
 
            ⍝ load PNG file image.png
@@ -8215,7 +8254,7 @@ File: apl.info,  Node: APL Examples,  Prev: Dyadic ⎕PNG,  Up: ⎕PNG - Portabl
 
 File: apl.info,  Node: ⎕PS - Print Style,  Next: ⎕RE - Regular Expressions,  Prev: ⎕PNG - Portable Network Graphics,  Up: Non-standard GNU APL Features
 
-2.45 ⎕PS - Print Style
+2.46 ⎕PS - Print Style
 ======================
 
 ⎕PS is an integer vector that currently (read: as of SVN 982) contains
@@ -8244,7 +8283,7 @@ value to ⎕PS assigns that value to ⎕PS[2] and sets ⎕PS[1] to 0.
 
 File: apl.info,  Node: Boxing of Displayed Values,  Up: ⎕PS - Print Style
 
-2.45.1 Boxing of Displayed Values (⎕PS[2] and ]BOXING)
+2.46.1 Boxing of Displayed Values (⎕PS[2] and ]BOXING)
 ------------------------------------------------------
 
 Normally a value V that is displayed automatically (e.g.  the value of
@@ -8335,7 +8374,7 @@ the folding of long lines:
 
 File: apl.info,  Node: ⎕RE - Regular Expressions,  Next: ⎕RVAL - Random APL value,  Prev: ⎕PS - Print Style,  Up: Non-standard GNU APL Features
 
-2.46 ⎕RE - Regular Expressions
+2.47 ⎕RE - Regular Expressions
 ==============================
 
 ⎕RE is a function that provides access to a subset of libpcre2, which is
@@ -8355,7 +8394,7 @@ for "Perl compatible regular expressions".  libpcre2 is Copyright (c)
 
 File: apl.info,  Node: Preconditions,  Next: ⎕RE Syntax,  Up: ⎕RE - Regular Expressions
 
-2.46.1 Preconditions
+2.47.1 Preconditions
 --------------------
 
 libpcre2 is NOT shipped with GNU APL but must be installed before the
@@ -8369,7 +8408,7 @@ ERROR when ⎕RE is used in an APL program.
 
 File: apl.info,  Node: ⎕RE Syntax,  Next: The Regular Expression A,  Prev: Preconditions,  Up: ⎕RE - Regular Expressions
 
-2.46.2 ⎕RE Syntax
+2.47.2 ⎕RE Syntax
 -----------------
 
 ⎕RE has two forms.  The short form (without an axis argument) is
@@ -8389,7 +8428,7 @@ different arguments A, B, and X.
 
 File: apl.info,  Node: The Regular Expression A,  Next: The String(s) B Being Matched,  Prev: ⎕RE Syntax,  Up: ⎕RE - Regular Expressions
 
-2.46.3 The Regular Expression A
+2.47.3 The Regular Expression A
 -------------------------------
 
 A is a simple character vector which is expected to be a regular
@@ -8404,7 +8443,7 @@ user of ⎕RE is referred to the description that comes with libpcre2.
 
 File: apl.info,  Node: The String(s) B Being Matched,  Next: The Flags X,  Prev: The Regular Expression A,  Up: ⎕RE - Regular Expressions
 
-2.46.4 The String(s) B Being Matched
+2.47.4 The String(s) B Being Matched
 ------------------------------------
 
 B is either:
@@ -8439,7 +8478,7 @@ libpcre2 documentation.
 
 File: apl.info,  Node: The Flags X,  Next: Complex Matches,  Prev: The String(s) B Being Matched,  Up: ⎕RE - Regular Expressions
 
-2.46.5 The Flags X
+2.47.5 The Flags X
 ------------------
 
 By default, i.e.  without an axis argument X or - equivalently - with an
@@ -8465,7 +8504,7 @@ passed to libpcre2).
 
 File: apl.info,  Node: The libpcre2 flags - i m s and x,  Next: The ⎕RE (APL output format) flags ↓ ⊂ and /,  Up: The Flags X
 
-2.46.5.1 The libpcre2 flags: i, m, s, and x
+2.47.5.1 The libpcre2 flags: i, m, s, and x
 ...........................................
 
 The libpcre2 flags accepted by ⎕RE are: i, m, s, and x.  They correspond
@@ -8482,7 +8521,7 @@ description of these flags.
 
 File: apl.info,  Node: The ⎕RE (APL output format) flags ↓ ⊂ and /,  Next: the ⎕RE global flag g,  Prev: The libpcre2 flags - i m s and x,  Up: The Flags X
 
-2.46.5.2 The ⎕RE (APL output format) flags ↓, ⊂, and /
+2.47.5.2 The ⎕RE (APL output format) flags ↓, ⊂, and /
 ......................................................
 
 ⎕RE provides different output formats, some of which are tailored to
@@ -8538,7 +8577,7 @@ differ.
 
 File: apl.info,  Node: the ⎕RE global flag g,  Next: the ⎕RE error flag E,  Prev: The ⎕RE (APL output format) flags ↓ ⊂ and /,  Up: The Flags X
 
-2.46.5.3 the ⎕RE global flag g
+2.47.5.3 the ⎕RE global flag g
 ..............................
 
 The default behavior of ⎕RE is to return only the first match of A in B.
@@ -8607,7 +8646,7 @@ of output formats ’partition’ and ’compress’.
 
 File: apl.info,  Node: the ⎕RE error flag E,  Prev: the ⎕RE global flag g,  Up: The Flags X
 
-2.46.5.4 the ⎕RE error flag E
+2.47.5.4 the ⎕RE error flag E
 .............................
 
 The default behavior of ⎕RE is to return an empty result if no match of
@@ -8644,7 +8683,7 @@ found":
 
 File: apl.info,  Node: Complex Matches,  Prev: The Flags X,  Up: ⎕RE - Regular Expressions
 
-2.46.6 Complex Matches
+2.47.6 Complex Matches
 ----------------------
 
 The regular expressions considered so far were simple, which means that
@@ -8714,7 +8753,7 @@ two 1-character sub-matches:
 
 File: apl.info,  Node: ⎕RVAL - Random APL value,  Next: ⎕SI - State Indicator,  Prev: ⎕RE - Regular Expressions,  Up: Non-standard GNU APL Features
 
-2.47 ⎕RVAL - Random APL value
+2.48 ⎕RVAL - Random APL value
 =============================
 
 The standard way to produce random numbers is the primitive function ?
@@ -8743,7 +8782,7 @@ case for ⎕RVAL is the production of test data for the interpreter, but
 
 File: apl.info,  Node: General,  Next: Dyadic ⎕RVAL,  Up: ⎕RVAL - Random APL value
 
-2.47.1 General
+2.48.1 General
 --------------
 
 In general, monadic ⎕RVAL B, returns a single random APL value Z, while
@@ -8769,7 +8808,7 @@ an integer scalar.
 
 File: apl.info,  Node: Dyadic ⎕RVAL,  Next: monadic ⎕RVAL B,  Prev: General,  Up: ⎕RVAL - Random APL value
 
-2.47.2 Dyadic ⎕RVAL
+2.48.2 Dyadic ⎕RVAL
 -------------------
 
 The left argument A of A ⎕RVAL B determines which aspect of the
@@ -8807,7 +8846,7 @@ scalar:
 
 File: apl.info,  Node: Control of the underlying random number generator - 0 ⎕RVAL B,  Next: Control of the ranks - 1 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.1 Control of the underlying random number generator: 0 ⎕RVAL B
+2.48.2.1 Control of the underlying random number generator: 0 ⎕RVAL B
 .....................................................................
 
 Every random number generator has a state (similar to ⎕RL for ’?’).
@@ -8842,7 +8881,7 @@ queries the current state without changing it.
 
 File: apl.info,  Node: Control of the ranks - 1 ⎕RVAL B,  Next: Control of the shapes - 2 ⎕RVAL B,  Prev: Control of the underlying random number generator - 0 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.2 Control of the ranks: 1 ⎕RVAL B
+2.48.2.2 Control of the ranks: 1 ⎕RVAL B
 ........................................
 
 The rank of subsequently generated random values can be controlled with
@@ -8880,7 +8919,7 @@ to query the current setting for 1 ⎕RVAL.
 
 File: apl.info,  Node: Control of the shapes - 2 ⎕RVAL B,  Next: Control of the data types - 3 ⎕RVAL B,  Prev: Control of the ranks - 1 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.3 Control of the shapes: 2 ⎕RVAL B
+2.48.2.3 Control of the shapes: 2 ⎕RVAL B
 .........................................
 
 The shapes of subsequently generated random values can be controlled
@@ -8913,7 +8952,7 @@ used to query the current setting for 2 ⎕RVAL.
 
 File: apl.info,  Node: Control of the data types - 3 ⎕RVAL B,  Next: Control of a maximum depth - 4 ⎕RVAL B,  Prev: Control of the shapes - 2 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.4 Control of the data types: 3 ⎕RVAL B
+2.48.2.4 Control of the data types: 3 ⎕RVAL B
 .............................................
 
 The types (i.e.  CHARACTER, INTEGER, REAL, COMPLEX, or NESTED) of
@@ -8959,7 +8998,7 @@ to query the current setting for 3 ⎕RVAL.
 
 File: apl.info,  Node: Control of a maximum depth - 4 ⎕RVAL B,  Next: Control of the element count - 5 ⎕RVAL B,  Prev: Control of the data types - 3 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.5 Control of a maximum depth: 4 ⎕RVAL B
+2.48.2.5 Control of a maximum depth: 4 ⎕RVAL B
 ..............................................
 
 If the probability of generating a nested value is > 0 then the depth of
@@ -8978,7 +9017,7 @@ to query the current setting for 4 ⎕RVAL.
 
 File: apl.info,  Node: Control of the element count - 5 ⎕RVAL B,  Next: The primitive table - 6 ⎕RVAL B,  Prev: Control of a maximum depth - 4 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.6 Control of the element count: 5 ⎕RVAL B
+2.48.2.6 Control of the element count: 5 ⎕RVAL B
 ................................................
 
 Even with a bounded depth, the total number of elements (i.e.  ⍴∈Z) of a
@@ -9013,7 +9052,7 @@ to query the current setting.
 
 File: apl.info,  Node: The primitive table - 6 ⎕RVAL B,  Next: The purpose - 8 ⎕RVAL B,  Prev: Control of the element count - 5 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.7 The primitive table: 6 ⎕RVAL B
+2.48.2.7 The primitive table: 6 ⎕RVAL B
 .......................................
 
 6 ⎕RVAL B returns the built-in primitive table as a 5-column nested
@@ -9047,7 +9086,7 @@ invariant testcases under ‘src/testcases/invariants/’.
 
 File: apl.info,  Node: The purpose - 8 ⎕RVAL B,  Prev: The primitive table - 6 ⎕RVAL B,  Up: Dyadic ⎕RVAL
 
-2.47.2.8 The purpose (APL2 mode): 8 ⎕RVAL B
+2.48.2.8 The purpose (APL2 mode): 8 ⎕RVAL B
 ...........................................
 
 8 ⎕RVAL B sets the purpose of the subsequently generated random values.
@@ -9079,7 +9118,7 @@ setting, and an empty B (e.g.  8 ⎕RVAL ⍬) only queries it.
 
 File: apl.info,  Node: monadic ⎕RVAL B,  Next: Syntax Alternatives,  Prev: Dyadic ⎕RVAL,  Up: ⎕RVAL - Random APL value
 
-2.47.3 monadic ⎕RVAL B
+2.48.3 monadic ⎕RVAL B
 ----------------------
 
 Calling ⎕RVAL monadically either produces one new random APL value or
@@ -9158,7 +9197,7 @@ That is:
 
 File: apl.info,  Node: Syntax Alternatives,  Prev: monadic ⎕RVAL B,  Up: ⎕RVAL - Random APL value
 
-2.47.4 Syntax Alternatives
+2.48.4 Syntax Alternatives
 --------------------------
 
 For an improved readability, ⎕RVAL also accepts string arguments for its
@@ -9177,7 +9216,7 @@ left argument A and also the sub-function notation:
 
 File: apl.info,  Node: ⎕SI - State Indicator,  Next: ⎕SQL - SQL Database Interface,  Prev: ⎕RVAL - Random APL value,  Up: Non-standard GNU APL Features
 
-2.48 ⎕SI - State Indicator
+2.49 ⎕SI - State Indicator
 ==========================
 
 ⎕SI returns aspects of the current State Indicator, similar to the
@@ -9243,7 +9282,7 @@ is the caller, and so on.
 
 File: apl.info,  Node: ⎕SQL - SQL Database Interface,  Next: ⎕SYL - System limits,  Prev: ⎕SI - State Indicator,  Up: Non-standard GNU APL Features
 
-2.49 ⎕SQL - SQL Database Interface
+2.50 ⎕SQL - SQL Database Interface
 ==================================
 
 ⎕SQL was kindly contributed by Elias Mårtenson.
@@ -9273,7 +9312,7 @@ selects a sub-function of ⎕SQL.
 
 File: apl.info,  Node: ⎕SQL[0] ⍬ - display sub-function numbers,  Next: ⎕SQL[0] '' - display sub-function names,  Up: ⎕SQL - SQL Database Interface
 
-2.49.1 ⎕SQL[0] ⍬ : display sub-function numbers
+2.50.1 ⎕SQL[0] ⍬ : display sub-function numbers
 -----------------------------------------------
 
 The system function ⎕SQL is divided into a number of sub-functions.  The
@@ -9310,7 +9349,7 @@ argument:
 
 File: apl.info,  Node: ⎕SQL[0] '' - display sub-function names,  Next: ref ← A ⎕SQL[1] B - open database,  Prev: ⎕SQL[0] ⍬ - display sub-function numbers,  Up: ⎕SQL - SQL Database Interface
 
-2.49.2 ⎕SQL[0] ‘''’ : display sub-function names
+2.50.2 ⎕SQL[0] ‘''’ : display sub-function names
 ------------------------------------------------
 
 As of SVN version 1901, ⎕SQL has been promoted to be a function group.
@@ -9357,7 +9396,7 @@ therefore also use ⎕SQL ” instead of ⎕SQL[0] ”.
 
 File: apl.info,  Node: ref ← A ⎕SQL[1] B - open database,  Next: ⎕SQL[2] B - close database,  Prev: ⎕SQL[0] '' - display sub-function names,  Up: ⎕SQL - SQL Database Interface
 
-2.49.3 ref ← A ⎕SQL[1] B : open database
+2.50.3 ref ← A ⎕SQL[1] B : open database
 ----------------------------------------
 
            type  ⎕SQL[1] file
@@ -9383,7 +9422,7 @@ handle.  It is, however, guaranteed that the handle is a scalar value.
 
 File: apl.info,  Node: ⎕SQL[2] B - close database,  Next: Z ← A ⎕SQL[3 ref] B - database query (with result),  Prev: ref ← A ⎕SQL[1] B - open database,  Up: ⎕SQL - SQL Database Interface
 
-2.49.4 ⎕SQL[2] B : close database
+2.50.4 ⎕SQL[2] B : close database
 ---------------------------------
 
            ⎕SQL[2] ref
@@ -9398,7 +9437,7 @@ handles.
 
 File: apl.info,  Node: Z ← A ⎕SQL[3 ref] B - database query (with result),  Next: Z ← A ⎕SQL[4 ref] B - database query (w/o result),  Prev: ⎕SQL[2] B - close database,  Up: ⎕SQL - SQL Database Interface
 
-2.49.5 Z ← A ⎕SQL[3, ref] B : database query (with result)
+2.50.5 Z ← A ⎕SQL[3, ref] B : database query (with result)
 ----------------------------------------------------------
 
            query ⎕SQL[3, ref] params
@@ -9421,7 +9460,7 @@ returned as ”.
 
 File: apl.info,  Node: Z ← A ⎕SQL[4 ref] B - database query (w/o result),  Next: ⎕SQL[5] B - start transaction,  Prev: Z ← A ⎕SQL[3 ref] B - database query (with result),  Up: ⎕SQL - SQL Database Interface
 
-2.49.6 Z ← A ⎕SQL[4, ref] B : database query (w/o result)
+2.50.6 Z ← A ⎕SQL[4, ref] B : database query (w/o result)
 ---------------------------------------------------------
 
            query ⎕SQL[4, ref] params
@@ -9434,7 +9473,7 @@ is used on statements which do not return a result table.
 
 File: apl.info,  Node: ⎕SQL[5] B - start transaction,  Next: ⎕SQL[6] B - commit transaction,  Prev: Z ← A ⎕SQL[4 ref] B - database query (w/o result),  Up: ⎕SQL - SQL Database Interface
 
-2.49.7 ⎕SQL[5] B : start transaction
+2.50.7 ⎕SQL[5] B : start transaction
 ------------------------------------
 
            ⎕SQL[5] ref
@@ -9444,7 +9483,7 @@ File: apl.info,  Node: ⎕SQL[5] B - start transaction,  Next: ⎕SQL[6] B - com
 
 File: apl.info,  Node: ⎕SQL[6] B - commit transaction,  Next: ⎕SQL[7] B - rollback transaction,  Prev: ⎕SQL[5] B - start transaction,  Up: ⎕SQL - SQL Database Interface
 
-2.49.8 ⎕SQL[6] B : commit transaction
+2.50.8 ⎕SQL[6] B : commit transaction
 -------------------------------------
 
            ⎕SQL[6] ref
@@ -9454,7 +9493,7 @@ File: apl.info,  Node: ⎕SQL[6] B - commit transaction,  Next: ⎕SQL[7] B - ro
 
 File: apl.info,  Node: ⎕SQL[7] B - rollback transaction,  Next: Z←⎕SQL[8] B - table names,  Prev: ⎕SQL[6] B - commit transaction,  Up: ⎕SQL - SQL Database Interface
 
-2.49.9 ⎕SQL[7] B : rollback transaction
+2.50.9 ⎕SQL[7] B : rollback transaction
 ---------------------------------------
 
            ⎕SQL[7] ref
@@ -9464,7 +9503,7 @@ File: apl.info,  Node: ⎕SQL[7] B - rollback transaction,  Next: Z←⎕SQL[8] 
 
 File: apl.info,  Node: Z←⎕SQL[8] B - table names,  Next: Z←⎕SQL[9] B - column names,  Prev: ⎕SQL[7] B - rollback transaction,  Up: ⎕SQL - SQL Database Interface
 
-2.49.10 Z←⎕SQL[8] B : table names
+2.50.10 Z←⎕SQL[8] B : table names
 ---------------------------------
 
            ⎕SQL[8] ref
@@ -9474,7 +9513,7 @@ File: apl.info,  Node: Z←⎕SQL[8] B - table names,  Next: Z←⎕SQL[9] B - c
 
 File: apl.info,  Node: Z←⎕SQL[9] B - column names,  Next: Z ← ⎕SQL[10] B - library version number,  Prev: Z←⎕SQL[8] B - table names,  Up: ⎕SQL - SQL Database Interface
 
-2.49.11 Z←⎕SQL[9] B : column names
+2.50.11 Z←⎕SQL[9] B : column names
 ----------------------------------
 
            ref  ⎕SQL[9] table
@@ -9490,7 +9529,7 @@ future release.
 
 File: apl.info,  Node: Z ← ⎕SQL[10] B - library version number,  Next: Z ← ⎕SQL[11] B - library version string,  Prev: Z←⎕SQL[9] B - column names,  Up: ⎕SQL - SQL Database Interface
 
-2.49.12 Z ← ⎕SQL[10] B : library version number
+2.50.12 Z ← ⎕SQL[10] B : library version number
 -----------------------------------------------
 
 Return the version number (integer scalar) of the library that was used
@@ -9502,7 +9541,7 @@ provider).
 
 File: apl.info,  Node: Z ← ⎕SQL[11] B - library version string,  Next: SQLite Quickstart,  Prev: Z ← ⎕SQL[10] B - library version number,  Up: ⎕SQL - SQL Database Interface
 
-2.49.13 Z ← ⎕SQL[11] B : library version string
+2.50.13 Z ← ⎕SQL[11] B : library version string
 -----------------------------------------------
 
 Return the version string of the library that was used to implement the
@@ -9513,7 +9552,7 @@ database type B. Depending on the SQL libraries detected by ./configure,
 
 File: apl.info,  Node: SQLite Quickstart,  Next: Deleting Rows From a Database Table,  Prev: Z ← ⎕SQL[11] B - library version string,  Up: ⎕SQL - SQL Database Interface
 
-2.49.14 SQLite Quickstart
+2.50.14 SQLite Quickstart
 -------------------------
 
 SQL is a powerful query language with many functions for manipulating
@@ -9561,7 +9600,7 @@ operations explained in this Quickstart are:
 
 File: apl.info,  Node: Deleting a Database,  Next: Creating a new Database,  Up: SQLite Quickstart
 
-2.49.14.1 Deleting a Database
+2.50.14.1 Deleting a Database
 .............................
 
 In order to have a well-defined starting point we delete any already
@@ -9600,7 +9639,7 @@ or with ⎕FIO.fork_daemon.
 
 File: apl.info,  Node: Creating a new Database,  Next: Creating a Database Table,  Prev: Deleting a Database,  Up: SQLite Quickstart
 
-2.49.14.2 Creating a new Database
+2.50.14.2 Creating a new Database
 .................................
 
 To read from or write into a database we need a database handle
@@ -9639,7 +9678,7 @@ with the )HOST command or with ⎕FIO.fork_daemon.
 
 File: apl.info,  Node: Creating a Database Table,  Next: Excursus - Dynamic Query Strings,  Prev: Creating a new Database,  Up: SQLite Quickstart
 
-2.49.14.3 Creating a Database Table
+2.50.14.3 Creating a Database Table
 ...................................
 
 An SQL database is a set of tables.  The next step after a new database
@@ -9719,7 +9758,7 @@ be used to quickly locate the row in a large database.
 
 File: apl.info,  Node: Excursus - Dynamic Query Strings,  Next: Writing an APL matrix into a Database Table,  Prev: Creating a Database Table,  Up: SQLite Quickstart
 
-2.49.14.4 Excursus: Dynamic Query Strings
+2.50.14.4 Excursus: Dynamic Query Strings
 .........................................
 
 The SQL query strings (Qs) used so far were static, which means that
@@ -9787,7 +9826,7 @@ placeholders then the parameters shall be ⍬ (aka.  ⍳0).
 
 File: apl.info,  Node: Writing an APL matrix into a Database Table,  Next: Reading a Database Table into an APL Matrix,  Prev: Excursus - Dynamic Query Strings,  Up: SQLite Quickstart
 
-2.49.14.5 Writing an APL matrix into a Database Table
+2.50.14.5 Writing an APL matrix into a Database Table
 .....................................................
 
 Now suppose that we have an APL matrix with the same columns as our SQL
@@ -9841,7 +9880,7 @@ database table EMPLOYEES like this:
 
 File: apl.info,  Node: Reading a Database Table into an APL Matrix,  Next: Updating a Database Table,  Prev: Writing an APL matrix into a Database Table,  Up: SQLite Quickstart
 
-2.49.14.6 Reading a Database Table into an APL Matrix
+2.50.14.6 Reading a Database Table into an APL Matrix
 .....................................................
 
 Reading a matrix back from a database table uses a SELECT query.  SELECT
@@ -9886,7 +9925,7 @@ list of column names instead of * (similar to indexed reference in APL).
 
 File: apl.info,  Node: Updating a Database Table,  Prev: Reading a Database Table into an APL Matrix,  Up: SQLite Quickstart
 
-2.49.14.7 Updating a Database Table
+2.50.14.7 Updating a Database Table
 ...................................
 
 The ⎕SQL sub-function introduced so far suffice, at least in principle.
@@ -9953,7 +9992,7 @@ match the number of selected rows and columns.
 
 File: apl.info,  Node: Deleting Rows From a Database Table,  Prev: SQLite Quickstart,  Up: ⎕SQL - SQL Database Interface
 
-2.49.15 Deleting Rows From a Database Table
+2.50.15 Deleting Rows From a Database Table
 -------------------------------------------
 
 Like UPDATE queries are efficient for changing large tables of a
@@ -9972,7 +10011,7 @@ the query parameter B (an APL vector).
 
 File: apl.info,  Node: ⎕SYL - System limits,  Next: ⎕XML - XML Parsing,  Prev: ⎕SQL - SQL Database Interface,  Up: Non-standard GNU APL Features
 
-2.50 ⎕SYL - System limits
+2.51 ⎕SYL - System limits
 =========================
 
 System variable ⎕SYL shows a number of system limits when referenced:
@@ -10033,7 +10072,7 @@ The writable limits are rows 1, 2, 3, 27 (if PARALLEL_ENABLED was
 
 File: apl.info,  Node: ⎕SYL[1 2 3 4 5 6;],  Next: ⎕SYL[7 ... 24;],  Up: ⎕SYL - System limits
 
-2.50.1 ⎕SYL[1 2 3 4 5 6;]
+2.51.1 ⎕SYL[1 2 3 4 5 6;]
 -------------------------
 
 The first three limits are writable; their purpose is to stop execution
@@ -10071,7 +10110,7 @@ limits in rows 1, 2, and 3.
 
 File: apl.info,  Node: ⎕SYL[7 ... 24;],  Next: ⎕SYL[25 26 27;],  Prev: ⎕SYL[1 2 3 4 5 6;],  Up: ⎕SYL - System limits
 
-2.50.2 ⎕SYL[7 ... 24;]
+2.51.2 ⎕SYL[7 ... 24;]
 ----------------------
 
 These system limits are read-only.  Some of them can be changed at
@@ -10081,7 +10120,7 @@ code of GNU APL, but doing so is not recommended.
 
 File: apl.info,  Node: ⎕SYL[25 26 27;],  Next: ⎕SYL[28;],  Prev: ⎕SYL[7 ... 24;],  Up: ⎕SYL - System limits
 
-2.50.3 ⎕SYL[25 26 27;]
+2.51.3 ⎕SYL[25 26 27;]
 ----------------------
 
 These rows show the number of CPU cores for parallel execution: the
@@ -10093,7 +10132,7 @@ assignment to it is a DOMAIN ERROR.
 
 File: apl.info,  Node: ⎕SYL[28;],  Next: ⎕SYL[29 ... 34;],  Prev: ⎕SYL[25 26 27;],  Up: ⎕SYL - System limits
 
-2.50.4 ⎕SYL[28;]
+2.51.4 ⎕SYL[28;]
 ----------------
 
 This is not a limit that raises a limit error.  Instead it limits the
@@ -10119,7 +10158,7 @@ to a value of at least 1000:
 
 File: apl.info,  Node: ⎕SYL[29 ... 34;],  Prev: ⎕SYL[28;],  Up: ⎕SYL - System limits
 
-2.50.5 ⎕SYL[29 ... 34;]
+2.51.5 ⎕SYL[29 ... 34;]
 -----------------------
 
 Rows 29, 30, and 31 are read-only: the maximum length of the prefix (the
@@ -10135,7 +10174,7 @@ see also command line option ‘--pack_min’.
 
 File: apl.info,  Node: ⎕XML - XML Parsing,  Next: Conditionals,  Prev: ⎕SYL - System limits,  Up: Non-standard GNU APL Features
 
-2.51 ⎕XML - XML Parsing
+2.52 ⎕XML - XML Parsing
 =======================
 
 * Menu:
@@ -10150,7 +10189,7 @@ File: apl.info,  Node: ⎕XML - XML Parsing,  Next: Conditionals,  Prev: ⎕SYL 
 
 File: apl.info,  Node: Purpose,  Next: Some XML Terminology,  Up: ⎕XML - XML Parsing
 
-2.51.1 Purpose
+2.52.1 Purpose
 --------------
 
 GNU APL provides ⎕XML as a means of performing elementary manipulations
@@ -10185,7 +10224,7 @@ like:
 
 File: apl.info,  Node: Some XML Terminology,  Next: How ⎕XML maps XML documents to APL Values,  Prev: Purpose,  Up: ⎕XML - XML Parsing
 
-2.51.2 Some XML Terminology
+2.52.2 Some XML Terminology
 ---------------------------
 
 An XML document is a character string with a standardized format.  The
@@ -10263,7 +10302,7 @@ translated) by ⎕XML.
 
 File: apl.info,  Node: How ⎕XML maps XML documents to APL Values,  Next: Monadic ⎕XML,  Prev: Some XML Terminology,  Up: ⎕XML - XML Parsing
 
-2.51.3 How ⎕XML maps XML documents to APL Values
+2.52.3 How ⎕XML maps XML documents to APL Values
 ------------------------------------------------
 
 The principal mapping between XML strings and APL values is:
@@ -10391,7 +10430,7 @@ declarations, etc.  will be contained in a single associative array.
 
 File: apl.info,  Node: Monadic ⎕XML,  Next: Dyadic ⎕XML,  Prev: How ⎕XML maps XML documents to APL Values,  Up: ⎕XML - XML Parsing
 
-2.51.4 Monadic ⎕XML
+2.52.4 Monadic ⎕XML
 -------------------
 
 Z ← ⎕XML B converts APL string B that contains a valid XML document to
@@ -10410,7 +10449,7 @@ somewhat garbled.  This effect can be suppressed in 2 ways:
 
 File: apl.info,  Node: Dyadic ⎕XML,  Next: XML Queries,  Prev: Monadic ⎕XML,  Up: ⎕XML - XML Parsing
 
-2.51.5 Dyadic ⎕XML
+2.52.5 Dyadic ⎕XML
 ------------------
 
 Z ← A ⎕XML B provides a number of convenience functions.  Its left
@@ -10623,7 +10662,7 @@ of the function number ↑A.
 
 File: apl.info,  Node: XML Queries,  Prev: Dyadic ⎕XML,  Up: ⎕XML - XML Parsing
 
-2.51.6 XML Queries
+2.52.6 XML Queries
 ------------------
 
 The different functions in dyadic ⎕XML are intended to construct XML
@@ -10644,7 +10683,7 @@ their details, but usually follow these top-level steps:
 
 File: apl.info,  Node: Conditionals,  Next: Matrix Product,  Prev: ⎕XML - XML Parsing,  Up: Non-standard GNU APL Features
 
-2.52 Conditionals
+2.53 Conditionals
 =================
 
 WARNING: GNU APL conditionals are experimental.  Use them with care and
@@ -10660,7 +10699,7 @@ APL standard, nor IBM APL2 provide conditionals.
 
 File: apl.info,  Node: Design considerations.,  Next: Syntax,  Up: Conditionals
 
-2.52.1 Design considerations.
+2.53.1 Design considerations.
 -----------------------------
 
 The author of GNU APL has, for a long time, hesitated to implement
@@ -10824,7 +10863,7 @@ advantages of 1.  (e.g.  insertion of debug printouts into a clause).
 
 File: apl.info,  Node: Syntax,  Next: A Possible Pitfall,  Prev: Design considerations.,  Up: Conditionals
 
-2.52.2 Syntax
+2.53.2 Syntax
 -------------
 
 With the above considerations in mind, GNU APL decided in favor of the
@@ -10909,7 +10948,7 @@ being nested.
 
 File: apl.info,  Node: A Possible Pitfall,  Prev: Syntax,  Up: Conditionals
 
-2.52.3 A Possible Pitfall
+2.53.3 A Possible Pitfall
 -------------------------
 
 In APL, as well as in C/C++ (and most other languages), an expression is
@@ -11002,7 +11041,7 @@ conditional statement or expression.
 
 File: apl.info,  Node: Matrix Product,  Next: Monadic ≠ (Nub Sieve),  Prev: Conditionals,  Up: Non-standard GNU APL Features
 
-2.53 Matrix Product
+2.54 Matrix Product
 ===================
 
 In standard APL, the inner product Z of two matrices A and B as known
@@ -11086,7 +11125,7 @@ the operator +.×:
 
 File: apl.info,  Node: Monadic ≠ (Nub Sieve),  Prev: Matrix Product,  Up: Non-standard GNU APL Features
 
-2.54 Monadic ≠ (Nub Sieve)
+2.55 Monadic ≠ (Nub Sieve)
 ==========================
 
 The nub sieve Z←≠B of a value B is a Boolean vector Z with the same
@@ -14193,244 +14232,245 @@ Node: The preferences Files25560
 Node: Tuning Parallel Execution Thresholds27656
 Node: File Names and Paths31980
 Node: Non-standard GNU APL Features37423
-Node: APL Scripting39299
-Node: Introduction and Terminology39837
-Node: Redirect the script file to the stdin of the GNU APL interpreter45009
-Node: Make the script file executable45862
-Node: Starting GNU APL Scripts - a Conclusion46771
-Node: How command line arguments are handled48139
-Node: Helpful Features for Scripting54654
-Node: ⎕ARG55292
-Node: ⎕ENV55607
-Node: ⎕INP57377
-Node: Double-quoted Strings58898
-Node: Multi-Line Strings59782
-Node: Old-style Multi-Line Strings60615
-Node: New-style Multi-Line Strings63446
-Node: « » Strings66191
-Node: Multi-Line Comments69097
-Node: Multi-Line Literals70012
-Node: Automatic )MORE80180
-Node: Script Example81990
-Node: Axis argument in defined functions85401
-Node: Function Groups86242
-Node: Phase 1 - Numerical Axis Argument88972
-Node: Phase 2 - String Axis Argument90075
-Node: Phase 3 - Member Notation91673
-Node: Subfunction Lists92317
-Node: Colored Output92903
-Node: Comparison Rules94217
-Node: Complex Numbers99118
-Node: Debug Commands99323
-Node: Direct Functions (Lambdas)99995
-Node: Named Lambdas100565
-Node: Unnamed Lambdas106628
-Node: Limitations of GNU APL Lambdas107516
-Node: Commands )COPY_ONCE )DUMP and DUMP-HTML109100
-Node: )DUMP Command109583
-Node: )DUMP-HTML Command112798
-Node: )COPY_ONCE Command113715
-Node: ]STATUS Command114288
-Node: Crash Reports116761
-Node: ]BOXING Command119688
-Node: ]DOXY Command120481
-Node: ]KEYB Command122880
-Node: The transformation of Keycodes to Unicodes126132
-Node: xmodmap and friends128548
-Node: The ]KEYB command131250
-Node: ]KEYB Syntax131520
-Node: ]KEYB without a mode133009
-Node: ]KEYB XMOD134355
-Node: ]KEYB USER137287
-Node: ]KEYB GUESS137878
-Node: Optional ]KEYB arguments138273
-Node: ]NEXTFILE and ]PUSHFILE Commands152306
-Node: ]NEXTFILE152564
-Node: ]PUSHFILE154509
-Node: ]FILE_CTL Command155120
-Node: History and TAB completion157307
-Node: Logging Facilities159133
-Node: Static Logging159897
-Node: Dynamic Logging160641
-Node: Rational Numbers161335
-Node: Hex Numbers162305
-Node: User-defined Commands162608
-Node: Structured Variables and Associative Arrays164078
-Node: Structured Variables164626
-Node: Limitations of Member Variables170852
-Node: Associative Arrays173244
-Node: Monadic ⊢ and ⊣; dyadic ⊢ with Axis179953
-Node: Bit-wise Logical Functions - ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤≠ and ⊤=182640
-Node: Dyadic ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤= and ⊤≠184974
-Node: Monadic ⊤∨ and ⊤⍱185935
-Node: Monadic ⊤∧187776
-Node: Character Arguments for Monadic ⊤⍱ and Dyadic ⊤∧ ⊤∨ == and ≠≠189739
-Node: ⊤ (Encode) with Axis190749
-Node: Generalized ⍳195278
-Node: Generalized monadic ⍳195531
-Node: Generalized dyadic ⍳196268
-Node: Monadic →B as an Expression197102
-Node: Dyadic A→B199847
-Node: ⌹[X] - Miscellaneous Matrix and Vector Operations204542
-Node: ⌹[1] and ⌹[2] - QR Factorizations204908
-Node: The Impact of ⎕CT for ⌹210190
-Node: A⌹B and ⌹B210949
-Node: ⌹[X] B - Various Factorizations of B216579
-Node: Matrix Inverse219360
-Node: ⌹[7] B - Print Polynomial B220133
-Node: A ⌹[8] B - Multiply Polynomials A and B223317
-Node: A ⌹[9] B - Divide Polynomial A by Polynomial B (univariate)224641
-Node: A ⌹[10] B - Divide Polynomial A by Polynomial B (multivariate)225831
-Node: A ⌹[11] B - Divide Polynomial A by Polynomial B (with order)231994
-Node: ⌹[11] B Scan Polynomial B234813
-Node: A ⌹[20] B - Integral B236834
-Node: ⎕CC - Character Classes239629
-Node: monadic ⎕CC B - Return character class240169
-Node: dyadic A ⎕CC B - Test character class243193
-Node: Dyadic ⎕CR243962
-Node: User-defined boxing (A ⎕CR[X] B)257693
-Node: Dyadic ⎕FX (Native Functions)265842
-Node: ⎕ARG - Interpreter command line arguments269566
-Node: ⎕DLX - Knuth's Dancing Links Algorithm269957
-Node: ⎕EA and ⎕EB - Execute Alternate and Execute Both280929
-Node: ⎕ENV - Environment Variables284711
-Node: ⎕FIO - File I/O Functions285078
-Node: ⎕FFT - Fast Fourier Transform293730
-Node: ⎕GTK - GTK Interface296248
-Node: ⎕JSON - JSON Parsing296976
-Node: Monadic ⎕JSON297718
-Node: Dyadic ⎕JSON298054
-Node: ⎕MAP - Map Value298910
-Node: ⎕MX - Matrix/Statistics302883
-Node: Determinant304733
-Node: Cross Product305118
-Node: Vector Angle306414
-Node: Eigenvector306788
-Node: Eigenvalue307948
-Node: Ident310446
-Node: Rotation310776
-Node: Homogeneous transform311113
-Node: Norm311735
-Node: Randoms312669
-Node: Covariance314530
-Node: Correlation316289
-Node: Histograms318388
-Node: Print319309
-Node: ⎕PLOT - Plot Data321745
-Node: The Plot Data B323039
-Node: Complex Plot Data B323828
-Node: Real Plot Data B324824
-Node: The Plot Attributes A325901
-Node: Plot Window Handling339433
-Node: Output File Format340771
-Node: GUI driver342001
-Node: ⎕PNG - Portable Network Graphics346090
-Node: The GNU APL Color Model346657
-Node: Monadic ⎕PNG352170
-Node: Dyadic ⎕PNG354387
-Node: APL Examples355214
-Node: ⎕PS - Print Style356150
-Node: Boxing of Displayed Values357151
-Node: ⎕RE - Regular Expressions360418
-Node: Preconditions361040
-Node: ⎕RE Syntax361523
-Node: The Regular Expression A362221
-Node: The String(s) B Being Matched362888
-Node: The Flags X364290
-Node: The libpcre2 flags - i m s and x365270
-Node: The ⎕RE (APL output format) flags ↓ ⊂ and /365938
-Node: the ⎕RE global flag g368418
-Node: the ⎕RE error flag E371923
-Node: Complex Matches373235
-Node: ⎕RVAL - Random APL value377725
-Node: General378759
-Node: Dyadic ⎕RVAL379747
-Node: Control of the underlying random number generator - 0 ⎕RVAL B381001
-Node: Control of the ranks - 1 ⎕RVAL B382626
-Node: Control of the shapes - 2 ⎕RVAL B384334
-Node: Control of the data types - 3 ⎕RVAL B385780
-Node: Control of a maximum depth - 4 ⎕RVAL B387619
-Node: Control of the element count - 5 ⎕RVAL B388536
-Node: The primitive table - 6 ⎕RVAL B390266
-Node: The purpose - 8 ⎕RVAL B391730
-Node: monadic ⎕RVAL B393300
-Node: Syntax Alternatives396068
-Node: ⎕SI - State Indicator397078
-Node: ⎕SQL - SQL Database Interface399326
-Node: ⎕SQL[0] ⍬ - display sub-function numbers400425
-Node: ⎕SQL[0] '' - display sub-function names402336
-Node: ref ← A ⎕SQL[1] B - open database405118
-Node: ⎕SQL[2] B - close database406178
-Node: Z ← A ⎕SQL[3 ref] B - database query (with result)406735
-Node: Z ← A ⎕SQL[4 ref] B - database query (w/o result)407718
-Node: ⎕SQL[5] B - start transaction408292
-Node: ⎕SQL[6] B - commit transaction408619
-Node: ⎕SQL[7] B - rollback transaction408930
-Node: Z←⎕SQL[8] B - table names409257
-Node: Z←⎕SQL[9] B - column names409587
-Node: Z ← ⎕SQL[10] B - library version number410105
-Node: Z ← ⎕SQL[11] B - library version string410701
-Node: SQLite Quickstart411267
-Node: Deleting a Database413212
-Node: Creating a new Database414622
-Node: Creating a Database Table416371
-Node: Excursus - Dynamic Query Strings419728
-Node: Writing an APL matrix into a Database Table422676
-Node: Reading a Database Table into an APL Matrix425078
-Node: Updating a Database Table426849
-Node: Deleting Rows From a Database Table429478
-Node: ⎕SYL - System limits430250
-Node: ⎕SYL[1 2 3 4 5 6;]433481
-Node: ⎕SYL[7 ... 24;]434937
-Node: ⎕SYL[25 26 27;]435304
-Node: ⎕SYL[28;]435781
-Node: ⎕SYL[29 ... 34;]436902
-Node: ⎕XML - XML Parsing437463
-Node: Purpose437797
-Node: Some XML Terminology439373
-Node: How ⎕XML maps XML documents to APL Values442821
-Node: Monadic ⎕XML449484
-Node: Dyadic ⎕XML450297
-Node: XML Queries458590
-Node: Conditionals459460
-Node: Design considerations.459890
-Node: Syntax467288
-Node: A Possible Pitfall470441
-Node: Matrix Product474698
-Node: Monadic ≠ (Nub Sieve)478001
-Node: Limitations and Missing Features478549
-Node: System Limits479090
-Node: Shared Variables480392
-Node: Known Differences between IBM APL2 and GNU APL481529
-Node: The Rank and Power Operators497926
-Node: Output Formatting500050
-Ref: STRICT_IBM_APL2_FORMATTING503764
-Node: Internationalization525167
-Node: Vector Notation526348
-Node: History526943
-Node: Standardization527681
-Node: Quotes from the lrm528188
-Node: Some APL2 Tests530347
-Node: Test 1 - Binding strength of []530764
-Node: Test 2 - Binding strength of the left operand531657
-Node: Definitions536451
-Node: Unexpected Stranding539476
-Node: GNU APL Vector Notation548242
-Node: GNU APL Project Structure554230
-Node: The sub-directory src555752
-Node: The sub-directory support-files557124
-Node: The sub-directory doc557543
-Node: The sub-directory HOWTOs557847
-Node: The sub-directories workspaces and wslib2 ... wslib5558592
-Node: The sub-directory m4559152
-Node: The sub-directories deb and debian_tmp560021
-Node: The sub-directory tools560675
-Node: Libraries Contributed by GNU APL Users561135
-Node: The GNU APL Community Webpage561612
-Node: Core Libraries562349
-Node: Licenses for this GNU APL Manual and for GNU APL563230
-Node: The GNU Free Documentation License563775
-Node: The GNU GENERAL PUBLIC LICENSE589169
+Node: APL Scripting39344
+Node: Introduction and Terminology39882
+Node: Redirect the script file to the stdin of the GNU APL interpreter45054
+Node: Make the script file executable45907
+Node: Starting GNU APL Scripts - a Conclusion46816
+Node: How command line arguments are handled48184
+Node: Helpful Features for Scripting54699
+Node: ⎕ARG55337
+Node: ⎕ENV55652
+Node: ⎕INP57422
+Node: Double-quoted Strings58943
+Node: Multi-Line Strings59827
+Node: Old-style Multi-Line Strings60660
+Node: New-style Multi-Line Strings63491
+Node: « » Strings66236
+Node: Multi-Line Comments69142
+Node: Multi-Line Literals70057
+Node: Automatic )MORE80225
+Node: Script Example82035
+Node: Axis argument in defined functions85446
+Node: Function Groups86287
+Node: Phase 1 - Numerical Axis Argument89017
+Node: Phase 2 - String Axis Argument90120
+Node: Phase 3 - Member Notation91718
+Node: Subfunction Lists92362
+Node: Colored Output92948
+Node: Comparison Rules94262
+Node: Complex Numbers99163
+Node: Debug Commands99368
+Node: Direct Functions (Lambdas)100040
+Node: Named Lambdas100610
+Node: Unnamed Lambdas106673
+Node: Limitations of GNU APL Lambdas107561
+Node: Commands )COPY_ONCE )DUMP and DUMP-HTML109145
+Node: )DUMP Command109628
+Node: )DUMP-HTML Command112843
+Node: )COPY_ONCE Command113760
+Node: ]STATUS Command114333
+Node: Crash Reports116806
+Node: ]BOXING Command119733
+Node: ]DOXY Command120526
+Node: ]KEYB Command122925
+Node: The transformation of Keycodes to Unicodes126177
+Node: xmodmap and friends128593
+Node: The ]KEYB command131295
+Node: ]KEYB Syntax131565
+Node: ]KEYB without a mode133054
+Node: ]KEYB XMOD134400
+Node: ]KEYB USER137332
+Node: ]KEYB GUESS137923
+Node: Optional ]KEYB arguments138318
+Node: ]NEXTFILE and ]PUSHFILE Commands152351
+Node: ]NEXTFILE152609
+Node: ]PUSHFILE154554
+Node: ]FILE_CTL Command155165
+Node: History and TAB completion157352
+Node: Logging Facilities159178
+Node: Static Logging159942
+Node: Dynamic Logging160686
+Node: Rational Numbers161380
+Node: Hex Numbers162350
+Node: User-defined Commands162653
+Node: Structured Variables and Associative Arrays164123
+Node: Structured Variables164671
+Node: Limitations of Member Variables170897
+Node: Associative Arrays173289
+Node: Monadic ⊢ and ⊣; dyadic ⊢ with Axis179998
+Node: Bit-wise Logical Functions - ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤≠ and ⊤=182685
+Node: Dyadic ⊤∧ ⊤∨ ⊤⍲ ⊤⍱ ⊤= and ⊤≠185019
+Node: Monadic ⊤∨ and ⊤⍱185980
+Node: Monadic ⊤∧187821
+Node: Character Arguments for Monadic ⊤⍱ and Dyadic ⊤∧ ⊤∨ == and ≠≠189784
+Node: ⊤ (Encode) with Axis190794
+Node: Generalized ⍳195323
+Node: Generalized monadic ⍳195576
+Node: Generalized dyadic ⍳196313
+Node: Monadic →B as an Expression197147
+Node: Dyadic A→B199892
+Node: ⌹[X] - Miscellaneous Matrix and Vector Operations204587
+Node: ⌹[1] and ⌹[2] - QR Factorizations204953
+Node: The Impact of ⎕CT for ⌹210235
+Node: A⌹B and ⌹B210994
+Node: ⌹[X] B - Various Factorizations of B216624
+Node: Matrix Inverse219405
+Node: ⌹[7] B - Print Polynomial B220178
+Node: A ⌹[8] B - Multiply Polynomials A and B223362
+Node: A ⌹[9] B - Divide Polynomial A by Polynomial B (univariate)224686
+Node: A ⌹[10] B - Divide Polynomial A by Polynomial B (multivariate)225876
+Node: A ⌹[11] B - Divide Polynomial A by Polynomial B (with order)232039
+Node: ⌹[11] B Scan Polynomial B234858
+Node: A ⌹[20] B - Integral B236879
+Node: ⎕CC - Character Classes239674
+Node: monadic ⎕CC B - Return character class240214
+Node: dyadic A ⎕CC B - Test character class243238
+Node: Dyadic ⎕CR244007
+Node: User-defined boxing (A ⎕CR[X] B)257738
+Node: Dyadic ⎕FX (Native Functions)265887
+Node: ⎕ARG - Interpreter command line arguments269611
+Node: ⎕DLX - Knuth's Dancing Links Algorithm270002
+Node: ⎕EA and ⎕EB - Execute Alternate and Execute Both280974
+Node: ⎕ENV - Environment Variables284756
+Node: ⎕FIO - File I/O Functions285123
+Node: ⎕FFT - Fast Fourier Transform293775
+Node: ⎕GTK - GTK Interface296293
+Node: ⎕JSON - JSON Parsing297021
+Node: Monadic ⎕JSON297785
+Node: Dyadic ⎕JSON298121
+Node: ⎕LO and ⎕RO - Left and Right Operand298977
+Node: ⎕MAP - Map Value300486
+Node: ⎕MX - Matrix/Statistics304477
+Node: Determinant306327
+Node: Cross Product306712
+Node: Vector Angle308008
+Node: Eigenvector308382
+Node: Eigenvalue309542
+Node: Ident312040
+Node: Rotation312370
+Node: Homogeneous transform312707
+Node: Norm313329
+Node: Randoms314263
+Node: Covariance316124
+Node: Correlation317883
+Node: Histograms319982
+Node: Print320903
+Node: ⎕PLOT - Plot Data323339
+Node: The Plot Data B324633
+Node: Complex Plot Data B325422
+Node: Real Plot Data B326418
+Node: The Plot Attributes A327495
+Node: Plot Window Handling341027
+Node: Output File Format342365
+Node: GUI driver343595
+Node: ⎕PNG - Portable Network Graphics347684
+Node: The GNU APL Color Model348251
+Node: Monadic ⎕PNG353764
+Node: Dyadic ⎕PNG355981
+Node: APL Examples356808
+Node: ⎕PS - Print Style357744
+Node: Boxing of Displayed Values358745
+Node: ⎕RE - Regular Expressions362012
+Node: Preconditions362634
+Node: ⎕RE Syntax363117
+Node: The Regular Expression A363815
+Node: The String(s) B Being Matched364482
+Node: The Flags X365884
+Node: The libpcre2 flags - i m s and x366864
+Node: The ⎕RE (APL output format) flags ↓ ⊂ and /367532
+Node: the ⎕RE global flag g370012
+Node: the ⎕RE error flag E373517
+Node: Complex Matches374829
+Node: ⎕RVAL - Random APL value379319
+Node: General380353
+Node: Dyadic ⎕RVAL381341
+Node: Control of the underlying random number generator - 0 ⎕RVAL B382595
+Node: Control of the ranks - 1 ⎕RVAL B384220
+Node: Control of the shapes - 2 ⎕RVAL B385928
+Node: Control of the data types - 3 ⎕RVAL B387374
+Node: Control of a maximum depth - 4 ⎕RVAL B389213
+Node: Control of the element count - 5 ⎕RVAL B390130
+Node: The primitive table - 6 ⎕RVAL B391860
+Node: The purpose - 8 ⎕RVAL B393324
+Node: monadic ⎕RVAL B394894
+Node: Syntax Alternatives397662
+Node: ⎕SI - State Indicator398672
+Node: ⎕SQL - SQL Database Interface400920
+Node: ⎕SQL[0] ⍬ - display sub-function numbers402019
+Node: ⎕SQL[0] '' - display sub-function names403930
+Node: ref ← A ⎕SQL[1] B - open database406712
+Node: ⎕SQL[2] B - close database407772
+Node: Z ← A ⎕SQL[3 ref] B - database query (with result)408329
+Node: Z ← A ⎕SQL[4 ref] B - database query (w/o result)409312
+Node: ⎕SQL[5] B - start transaction409886
+Node: ⎕SQL[6] B - commit transaction410213
+Node: ⎕SQL[7] B - rollback transaction410524
+Node: Z←⎕SQL[8] B - table names410851
+Node: Z←⎕SQL[9] B - column names411181
+Node: Z ← ⎕SQL[10] B - library version number411699
+Node: Z ← ⎕SQL[11] B - library version string412295
+Node: SQLite Quickstart412861
+Node: Deleting a Database414806
+Node: Creating a new Database416216
+Node: Creating a Database Table417965
+Node: Excursus - Dynamic Query Strings421322
+Node: Writing an APL matrix into a Database Table424270
+Node: Reading a Database Table into an APL Matrix426672
+Node: Updating a Database Table428443
+Node: Deleting Rows From a Database Table431072
+Node: ⎕SYL - System limits431844
+Node: ⎕SYL[1 2 3 4 5 6;]435075
+Node: ⎕SYL[7 ... 24;]436531
+Node: ⎕SYL[25 26 27;]436898
+Node: ⎕SYL[28;]437375
+Node: ⎕SYL[29 ... 34;]438496
+Node: ⎕XML - XML Parsing439057
+Node: Purpose439391
+Node: Some XML Terminology440967
+Node: How ⎕XML maps XML documents to APL Values444415
+Node: Monadic ⎕XML451078
+Node: Dyadic ⎕XML451891
+Node: XML Queries460184
+Node: Conditionals461054
+Node: Design considerations.461484
+Node: Syntax468882
+Node: A Possible Pitfall472035
+Node: Matrix Product476292
+Node: Monadic ≠ (Nub Sieve)479595
+Node: Limitations and Missing Features480143
+Node: System Limits480684
+Node: Shared Variables481986
+Node: Known Differences between IBM APL2 and GNU APL483123
+Node: The Rank and Power Operators499520
+Node: Output Formatting501644
+Ref: STRICT_IBM_APL2_FORMATTING505358
+Node: Internationalization526761
+Node: Vector Notation527942
+Node: History528537
+Node: Standardization529275
+Node: Quotes from the lrm529782
+Node: Some APL2 Tests531941
+Node: Test 1 - Binding strength of []532358
+Node: Test 2 - Binding strength of the left operand533251
+Node: Definitions538045
+Node: Unexpected Stranding541070
+Node: GNU APL Vector Notation549836
+Node: GNU APL Project Structure555824
+Node: The sub-directory src557346
+Node: The sub-directory support-files558718
+Node: The sub-directory doc559137
+Node: The sub-directory HOWTOs559441
+Node: The sub-directories workspaces and wslib2 ... wslib5560186
+Node: The sub-directory m4560746
+Node: The sub-directories deb and debian_tmp561615
+Node: The sub-directory tools562269
+Node: Libraries Contributed by GNU APL Users562729
+Node: The GNU APL Community Webpage563206
+Node: Core Libraries563943
+Node: Licenses for this GNU APL Manual and for GNU APL564824
+Node: The GNU Free Documentation License565369
+Node: The GNU GENERAL PUBLIC LICENSE590763
 
 End Tag Table
 

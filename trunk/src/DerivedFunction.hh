@@ -106,6 +106,14 @@ public:
    cFunction_P get_OPER() const
       { return oper; }
 
+   /// return the left operand token (a function, a value, or TOK_VOID)
+   const Token & get_LO_token() const
+      { return left_arg; }
+
+   /// return the right operand token (a function, a value, or TOK_VOID)
+   const Token & get_RO_token() const
+      { return right_arg; }
+
    /// return true if a system function (e.g. ⎕ES) is part of this derived
    /// function (as operator or, recursively, as an operand)
    bool contains_system_function() const;

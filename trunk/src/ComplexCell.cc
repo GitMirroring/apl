@@ -1530,6 +1530,15 @@ const double qct = Workspace::get_CT();
    {
      const APL_Float qr = fabs(quot.real());
      const APL_Float qi = fabs(quot.imag());
+
+     // a component that overflows (e.g. the real part of 1E300J1÷1E¯10)
+     // makes the whole residue 0. Do not depend on the other component:
+     // the complex division of x86-64 leaves a NaN in it, but that of
+     // 32-bit x86 (x87) the exact finite value, e.g. 1E10, which then made
+     // 1E¯10|1E300J1 a DOMAIN ERROR on 32-bit machines (Bill Heagy).
+     //
+     if (!isfinite(qr) || !isfinite(qi))   return IntCell::z0(Z);
+
      const bool huge_r = !isfinite(qr) || qr > 4.5E15;
      const bool huge_i = !isfinite(qi) || qi > 4.5E15;
      if ((huge_r || huge_i) && (huge_r || qr == 0.0) && (huge_i || qi == 0.0))
