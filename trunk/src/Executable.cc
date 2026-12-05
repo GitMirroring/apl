@@ -1456,6 +1456,14 @@ TokenClass prev_class = TC_END;   // the class of the token left of body[b]
          //
          if (t.get_tag() == TOK_END && at_stmt_start)   continue;
 
+         // the statements of a lambda written on a traced line are not
+         // traced: ⎕TRACE belongs to the lines of the defined function,
+         // not to the lambda (which can outlive the trace, e.g. G←{...})
+         // (Bugs43 #21)
+         //
+         if (t.get_tag() == TOK_END && t.get_int_val() == 1)
+            t.set_int_val(0);
+
          // figure the signature by looking for ⍺, ⍶, ⍵, ⍹, and χ
          // and complain about ◊ and →
          switch(t.get_tag())
@@ -1752,13 +1760,16 @@ Token_string output;   // in reverse order
                   //
                   if (output.size() && output.back().get_tag() == TOK_END)
                      {
-                       const Token_loc prev_end(Token(tag_end, tr),
-                                                output.back());
+                       Token cond(tag_end, tr);
+                       cond.set_int_val2(trace ? 1 : 0);   // Bugs43 #43
+                       const Token_loc prev_end(cond, output.back());
                        output.back().copy(prev_end, LOC);
                      }
                   else
                      {
-                       output.emplace_back(Token(tag_end, tr), pc_end);
+                       Token cond(tag_end, tr);
+                       cond.set_int_val2(trace ? 1 : 0);   // Bugs43 #43
+                       output.emplace_back(cond, pc_end);
                      }
                 }
               ++idx;
@@ -1767,7 +1778,13 @@ Token_string output;   // in reverse order
            {
              // output.back() is the leftmost token of the statement
              //
-             const Token_loc stat_end(Token(tag_end, tr), output.back());
+             // a COND token (tr < 0) keeps the trace flag of the line in
+             // its int_val2, since its int value becomes a jump target
+             // (Bugs43 #43)
+             //
+             Token end_tok(tag_end, tr);
+             if (tr < 0)   end_tok.set_int_val2(trace ? 1 : 0);
+             const Token_loc stat_end(end_tok, output.back());
              if (tr < 0 || diamond_len || get_parse_mode() != PM_EXECUTE)
                 {
                   output.push_back(stat_end);

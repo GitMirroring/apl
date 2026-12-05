@@ -135,6 +135,9 @@ Cell::to_value(const char * loc) const
       {
         Value_P Z(loc);
         Z->set_ravel_Cell(0, *this);
+
+        // a scalar left value, e.g. an item of V in (1↓¨V)←X (Bugs43 #30)
+        if (is_lval_cell())   Z->set_left_value();
         Z->check_value(LOC);
         return Z;
       }
@@ -188,7 +191,8 @@ Cell::init_type_at(void * dest, const Cell & other, Value & cell_owner,
         proto->to_type(false);
         new (dest) PointerCell(proto.get(), cell_owner);
       }
-   else if (other.is_lval_cell())      new (dest) LvalCell(0, 0);
+   else if (other.is_lval_cell())   // a fill position (Bugs43 #26)
+      new (dest) LvalCell(0, LvalCell::fill_proto_of(other));
    else if (other.is_character_cell()) new (dest) CharCell(UNI_SPACE);
    else                                new (dest) IntCell(0);
 }

@@ -25,6 +25,7 @@
 #include "Bif_F12_TAKE_DROP.hh"
 #include "Bif_F1_EXECUTE.hh"
 #include "Bif_OPER1_EACH.hh"
+#include "LvalCell.hh"
 #include "Macro.hh"
 #include "DerivedFunction.hh"
 #include "PointerCell.hh"
@@ -50,8 +51,9 @@ is_system_function(const Function * fun)
 //════════════════════════════════════════════════════════════════════════════
 /// a value with the structure of the fill item at the fill position b of
 /// the left value B (Bugs42 #26): the item b of the prototype of an empty
-/// value (the pick slot of ↑V), or else the first selected item of B, whose
-/// structure the fill item has. 0 if unknown (or simple).
+/// value (the pick slot of ↑V), or else the prototype of the over-taken
+/// value that the fill position b records (Bugs43 #26), or else the first
+/// selected item of B. 0 if unknown (or simple).
 static Value_P
 fill_item_like(const cValue & B, ShapeItem b)
 {
@@ -70,6 +72,17 @@ fill_item_like(const cValue & B, ShapeItem b)
                 }
            }
         return Value_P();
+      }
+
+   // the fill position b knows the structure of its fill item, i.e. the
+   // prototype of the over-taken value (Bugs43 #26)
+   //
+   if (b < B.element_count())
+      {
+        Cell cache;
+        const Value * proto = LvalCell::get_fill_proto(B.get_cravel(b, cache));
+        if (proto == LvalCell::simple_fill())   return Value_P();
+        if (proto)   return Value_P(const_cast<Value *>(proto), LOC);
       }
 
    loop(c, B.element_count())
@@ -419,6 +432,11 @@ const ShapeItem len_Z = shape_Z->get_volume();
 Value_P Z;
    if (LO->has_result())   Z = Value_P(*shape_Z, LOC);
 
+   // also an f¨ of a left value whose items are left values themselves
+   // (PointerCells, not LvalCells), e.g. the outer ¨ of ,¨,¨V (Bugs43 #27)
+   //
+   if (Z && B.is_left_value())   Z->set_left_value();
+
    loop(z, len_Z)
       {
         Cell cache_A, cache_B;
@@ -478,9 +496,34 @@ Value_P Z;
                   Z->next_ravel_Lval(vZ->get_lval_pick_slot(),
                                      vZ->get_lval_pick_owner());
                 }
-             else if (vZ->is_simple_scalar() || (left_val && vZ->is_scalar()))
+             else if (vZ->is_simple_scalar())
                 {
                   Cell cache;
+                  Z->next_ravel_Cell(vZ->get_cfirst(cache));
+                }
+             else if (Cell cache; left_val && vZ->is_scalar() &&
+                                  vZ->get_cfirst(cache).is_lval_cell())
+                {
+                  // a scalar selection that is not a pick, e.g. the 1⌷ of
+                  // (1⌷¨V)←X: keep its scalar level, so that the item of X
+                  // is assigned like in (1⌷W)←⊃X[i], not stored as it is
+                  // (Bugs43 #18)
+                  //
+                  Z->next_ravel_Pointer(vZ.get());
+                }
+             else if (left_val && vZ->is_scalar())
+                {
+                  Cell cache;
+                  Z->next_ravel_Cell(vZ->get_cfirst(cache));
+                }
+             else if (Cell cache; vZ->is_scalar() &&
+                                  vZ->get_cfirst(cache).is_lval_cell())
+                {
+                  // a scalar left value from an item that is itself no
+                  // LvalCell, e.g. the 1⌷ of (3↑1⌷¨,¨V)←9, see eval_LB()
+                  // (Bugs43 #6)
+                  //
+                  Z->set_left_value();
                   Z->next_ravel_Cell(vZ->get_cfirst(cache));
                 }
              else
@@ -693,6 +736,11 @@ const ShapeItem len_Z = B.element_count();
 Value_P Z;
    if (LO->has_result())   Z = Value_P(B.get_shape(), LOC);
 
+   // also an f¨ of a left value whose items are left values themselves
+   // (PointerCells, not LvalCells), e.g. the outer ¨ of ,¨,¨V (Bugs43 #27)
+   //
+   if (Z && B.is_left_value())   Z->set_left_value();
+
    loop (z, len_Z)
       {
         if (LO->get_fun_valence() == 0)
@@ -780,9 +828,32 @@ Value_P Z;
                        Z->next_ravel_Lval(vZ->get_lval_pick_slot(),
                                           vZ->get_lval_pick_owner());
                      }
-                  else if (vZ->is_simple_scalar() ||
-                           (is_left_val && vZ->is_scalar()))
+                  else if (vZ->is_simple_scalar())
                      {
+                       Cell cache;
+                       Z->next_ravel_Cell(vZ->get_cfirst(cache));
+                     }
+                  else if (Cell cache; is_left_val && vZ->is_scalar() &&
+                                       vZ->get_cfirst(cache).is_lval_cell())
+                     {
+                       // see eval_ALB() (Bugs43 #18)
+                       Z->next_ravel_Pointer(vZ);
+                     }
+                  else if (is_left_val && vZ->is_scalar())
+                     {
+                       Cell cache;
+                       Z->next_ravel_Cell(vZ->get_cfirst(cache));
+                     }
+                  else if (vZ->is_scalar() &&
+                           vZ->get_cfirst(cache).is_lval_cell())
+                     {
+                       // a scalar left value from an item that is itself
+                       // no LvalCell, e.g. the ↑ of (3↑↑¨⌽¨V)←9, where an
+                       // item of ⌽¨V is a nested left value. A pointer to
+                       // that scalar would be a pointer to a non-nested
+                       // scalar (Bugs43 #6)
+                       //
+                       Z->set_left_value();
                        Cell cache;
                        Z->next_ravel_Cell(vZ->get_cfirst(cache));
                      }

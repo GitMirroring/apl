@@ -117,6 +117,19 @@ Plot_window_properties::~Plot_window_properties()
    delete[] line_properties;
 }
 //────────────────────────────────────────────────────────────────────────────
+/// the value range between two grid lines that are \b grid pixels apart
+/// for a \b delta value range drawn on \b pixels pixels (Bugs43 #45)
+static double
+tile_raw(double grid, double pixels, double delta)
+{
+double tile = (grid <= pixels) ? (grid / pixels) * delta
+                                : grid * (delta / pixels);
+
+   // the smallest positive double if delta is only a few of them
+   if (tile == 0.0 && delta > 0.0)   tile = DBL_TRUE_MIN;
+   return tile;
+}
+//────────────────────────────────────────────────────────────────────────────
 
 bool
 Plot_window_properties::update(int verbosity)
@@ -210,11 +223,14 @@ const double orig_len = sqrt(origin_X*origin_X + origin_Y*origin_Y);
            << setw(20) << "scale_Z (1): " << scale_Z << " pixels/Z" << endl;
 
    // not gridX_pixels / scale_X: scale_X overflows to ∞ for a tiny range,
-   // e.g. 1E¯307 2E¯307 (Bugs42 #37)
+   // e.g. 1E¯307 2E¯307 (Bugs42 #37). Neither delta ÷ pixels, which
+   // underflows to 0 for a subnormal delta, e.g. 1E¯322 2E¯322 (Bugs43
+   // #45): (grid ÷ pixels) × delta can neither underflow nor overflow
+   // (unless delta itself does) if grid ≤ pixels.
    //
-const double tile_X_raw = gridX_pixels * (delta_X / pa_width);
-const double tile_Y_raw = gridY_pixels * (delta_Y / pa_height);
-const double tile_Z_raw = orig_len ? gridZ_pixels * (delta_Z / orig_len)
+const double tile_X_raw = tile_raw(gridX_pixels, pa_width,  delta_X);
+const double tile_Y_raw = tile_raw(gridY_pixels, pa_height, delta_Y);
+const double tile_Z_raw = orig_len ? tile_raw(gridZ_pixels, orig_len, delta_Z)
                                    : gridZ_pixels;
 
   if (verbosity & SHOW_DRAW)

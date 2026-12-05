@@ -3085,7 +3085,19 @@ const Fid OPER_fid_probe = find_Fid_attr("OPER-fid", true, 16);
         const Vid RO_vid = find_Vid_attr("RO-vid", true, 16);
         const Vid AXIS_vid = find_Vid_attr("AXIS-vid", true, 16);
 
-        if (d > 0)   symbol.push();   // placeholder, bound in phase 2
+        // level 0 cannot hold a derived function: it cannot be assigned to
+        // a name, and the one written out here is owned by an )SI entry,
+        // which deletes it in )SIC (Bugs42 #6, Bugs43 #2)
+        //
+        if (d == 0)
+           {
+             MORE_ERROR() << "corrupt workspace: <Symbol name=\""
+                          << symbol.get_name() << "\"> refers to "
+                             "a function that is not a named lambda";
+             DOMAIN_ERROR;
+           }
+
+        symbol.push();   // placeholder, bound in phase 2
         add_fid_function(fid, 0, LOC);
 
         _derived_todo td = { 0, &symbol, symbol.value_stack_size() - 1,
@@ -4320,9 +4332,34 @@ bool no_copy = is_protected || (have_allowed_objects && !is_selected);
          name_UCS == ID::get_name_UCS(ID_Quad_TZ) ||
          name_UCS == ID::get_name_UCS(ID_Quad_PS)))
       {
+        // count the levels in the file (so that a huge stack-size is
+        // refused before anything is pushed, Bugs43 #1)
+        //
+        int levels = 0;
+        for (;;)
+            {
+              if (next_tag(LOC))
+                 {
+                   MORE_ERROR() << "corrupt workspace: end of file in Symbol "
+                                << name_UCS;
+                   DOMAIN_ERROR;
+                 }
+              if (is_tag("/Symbol"))   break;
+              if (is_tag("unused-name") || is_tag("Variable") ||
+                  is_tag("Function")    || is_tag("Label")    ||
+                  is_tag("Shared-Variable"))   ++levels;
+            }
+
+        if (levels != SI_depth)
+           {
+             MORE_ERROR() << "corrupt workspace: Symbol " << name_UCS
+                          << " has " << levels << " levels but stack-size="
+                          << SI_depth << " (line " << line_no << ")";
+             DOMAIN_ERROR;
+           }
+
         if (symbol)
            for (int d = 1; d < SI_depth; ++d)   symbol->push();
-        skip_to_tag("/Symbol");
         return;
       }
 

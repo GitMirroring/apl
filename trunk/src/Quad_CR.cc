@@ -2172,6 +2172,13 @@ Quad_CR::do_CR38(cValue_R B)
         for (p2 = 8; p2 < capacity && p2 < 0x1000000000000;)   p2 += p2;
         if (capacity < p2)   capacity = p2;
 
+        // capacity×2 must not overflow in the Shape (Bugs43 #40)
+        if (capacity > LARGE_INT/2)
+           {
+             MORE_ERROR() << "38 ⎕CR N: N = " << capacity << " is too large";
+             WS_FULL;
+           }
+
         Shape shape_Z(ShapeItem(capacity), ShapeItem(2));
         Value_P Z(shape_Z, LOC);
         loop(c, capacity)

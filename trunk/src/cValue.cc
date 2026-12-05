@@ -613,6 +613,17 @@ ShapeItem valid_rows = 0;
 ShapeItem
 cValue::fill_enlist_count() const
 {
+   // a fill position that knows the structure of its fill item, i.e. the
+   // prototype of the over-taken value (Bugs43 #26)
+   //
+   loop(c, element_count())
+       {
+         Cell cache;
+         const Value * proto = LvalCell::get_fill_proto(get_cravel(c, cache));
+         if (proto == LvalCell::simple_fill())   return 1;
+         if (proto)   return proto->get_enlist_count();
+       }
+
    loop(c, element_count())
        {
          Cell cache;
@@ -1818,6 +1829,10 @@ Value * owner = 0;
 
         if (cell.is_lval_cell())      // case 2a. or 2b.
            {
+             // the owner of a fill position (2b.) is the structure of its
+             // fill item, not the owner of a target (Bugs43 #26)
+             //
+             if (cell.get_lval_value() == 0)   continue;
              if (Value * cell_owner = cell.get_cell_owner())
                 {
                   if (owner && owner != cell_owner)   return 0;

@@ -355,6 +355,11 @@ dist_noinst_DATA = \
         Bugs42_CD.tc                                  \
         Bugs42_MX.tc                                  \
         Bugs42_Workspace.tc                           \
+        Bugs43_A.tc                                   \
+        Bugs43_B.tc                                   \
+        Bugs43_C.tc                                   \
+        Bugs43_D.tc                                   \
+        Bugs43_MX.tc                                  \
         COPY.tc                                       \
         Catenate.tc                                   \
         Catenate_with_Axis.tc                         \

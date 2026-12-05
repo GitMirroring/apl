@@ -1551,7 +1551,9 @@ const char * apl_args = args[1];   // the args after e.g. /usr/bin/apl
             }
 
          if (!strncmp(apl_args, "--", 2) &&
-               apl_args[2] <= ' ')   // "--" somewhere in apl_args
+               UTF8(apl_args[2]) <= ' ')   // "--" somewhere in apl_args
+                                              // (UTF8: --ü is not "--",
+                                              // Bugs43 #47)
             {
               expanded_args.insert(expanded_args.begin() + index++, "--");
               ++script_argc;

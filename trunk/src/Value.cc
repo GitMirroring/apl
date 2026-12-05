@@ -561,7 +561,8 @@ const ShapeItem dest_count  = element_count();
         const Cell & cell = get_wravel(c);
         if (cell.is_lval_cell())
            {
-             const Value * owner = cell.get_cell_owner();
+             const Value * owner = cell.get_lval_value()
+                                 ? cell.get_cell_owner() : 0;   // Bugs43 #26
              if (owner && owner->is_member() &&
                  !owner->is_writable_member_cell(cell.get_lval_value()))
                 {
@@ -699,7 +700,27 @@ const int src_incr  = (new_value_count == 1)  ? 0 : 1;
 
               Value_P right_sub;
               if (src.is_pointer_cell())   right_sub = src.get_pointer_value();
-              if (right_sub)
+
+              // a scalar selection of f¨ that is not a pick, e.g. the item
+              // 1⌷W of (1⌷¨V)←X: like (1⌷W)←⊃X[i], i.e. the item ⊃X[i] is
+              // scalar-extended if it has one element (LRM p. 43 rule 2),
+              // and a LENGTH ERROR otherwise (Bugs43 #18)
+              //
+              if (right_sub && left_sub->is_scalar() &&
+                  right_sub->element_count() != 1)
+                 {
+                   MORE_ERROR() << "(f Z)←B: expecting ⍴,B to be 1"
+                                   " (the number of selected items); ⍴,B is "
+                                << right_sub->element_count();
+                   LENGTH_ERROR;
+                 }
+              // a one-element item ⊃X[i] (e.g. ⊂9 8 of X←⊂⊂9 8) is extended
+              // over the selection of the item, like a simple one (LRM
+              // p. 43 rule 2, Bugs43 #29)
+              //
+              const bool extend = right_sub && right_sub->element_count() == 1;
+
+              if (right_sub && !left_sub->is_scalar() && !extend)
                  {
                    if (left_sub->get_rank() != right_sub->get_rank())
                       {
@@ -730,8 +751,9 @@ const int src_incr  = (new_value_count == 1)  ? 0 : 1;
                          // Otherwise use item s of src.
                          //
                          Cell right_cache;
-                         const Cell & right_cell = right_sub ?
-                                     right_sub->get_cravel(s, right_cache) : src;
+                         const Cell & right_cell = right_sub
+                               ? right_sub->get_cravel(extend ? 0 : s, right_cache)
+                               : src;
                          owner.depth_update_for_overwrite(target - owner.ravel.cells,
                                     right_cell.is_pointer_cell() ? 0 : -1);
                          const bool was_pointer = target->is_pointer_cell();

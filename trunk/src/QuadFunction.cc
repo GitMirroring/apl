@@ -1091,6 +1091,16 @@ const ErrorCode ec = get_error_code(B);
    // McBride, Bugs25 minor observations) -Wmaybe-uninitialized on some
    // compilers.
    //
+   // a )MORE text that is only information (e.g. of a failed ⎕FX earlier
+   // in the statement) belongs to no error, like in throw_apl_error()
+   // (Bugs43 #33)
+   //
+   if (Workspace::more_is_info)
+      {
+        Workspace::more_error().clear();
+        Workspace::more_is_info = false;
+      }
+
 const char * const throw_loc = error.get_throw_loc();
    new (&error)   Error(ec, throw_loc);
 

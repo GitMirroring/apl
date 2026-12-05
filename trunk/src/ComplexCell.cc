@@ -1125,16 +1125,9 @@ const APL_Complex z = a * b;
    return ComplexCell::zC(Z, z);
 }
 //────────────────────────────────────────────────────────────────────────────
-ErrorCode
-ComplexCell::bif_divide_cc(Cell * Z, APL_Complex a, APL_Complex b)
+APL_Complex
+ComplexCell::divide(APL_Complex a, APL_Complex b)
 {
-   if (b.real() == 0.0 && b.imag() == 0.0)
-      {
-        if (a.real() != 0.0)   return E_DOMAIN_ERROR;
-        if (a.imag() != 0.0)   return E_DOMAIN_ERROR;
-        return IntCell::z1(Z);
-      }
-
    // Smith's algorithm (avoids squaring b's components, unlike the naive
    // formula and unlike libstdc++'s std::complex<>::operator/() for some
    // versions/platforms) - confirmed directly: with the naive/library
@@ -1153,22 +1146,50 @@ ComplexCell::bif_divide_cc(Cell * Z, APL_Complex a, APL_Complex b)
 const APL_Float s = ldexp(1.0, ilogb(fabs(b.real()) >= fabs(b.imag())
                                      ? b.real() : b.imag()));
 const APL_Complex b1(b.real() / s, b.imag() / s);
-APL_Complex z;
-   if (fabs(b1.real()) >= fabs(b1.imag()))
+   struct _ { static APL_Complex smith(const APL_Complex & a,
+                                      const APL_Complex & b1, APL_Float s)
       {
-        const APL_Float r   = b1.imag() / b1.real();
-        const APL_Float den = b1.real() + r*b1.imag();
-        z = APL_Complex(scaled_div(a.real() + r*a.imag(), den, s),
-                        scaled_div(a.imag() - r*a.real(), den, s));
-      }
-   else
-      {
+        if (fabs(b1.real()) >= fabs(b1.imag()))
+           {
+             const APL_Float r   = b1.imag() / b1.real();
+             const APL_Float den = b1.real() + r*b1.imag();
+             return APL_Complex(scaled_div(a.real() + r*a.imag(), den, s),
+                                scaled_div(a.imag() - r*a.real(), den, s));
+           }
+
         const APL_Float r   = b1.real() / b1.imag();
         const APL_Float den = b1.imag() + r*b1.real();
-        z = APL_Complex(scaled_div(a.real()*r + a.imag(), den, s),
-                        scaled_div(a.imag()*r - a.real(), den, s));
+        return APL_Complex(scaled_div(a.real()*r + a.imag(), den, s),
+                           scaled_div(a.imag()*r - a.real(), den, s));
+      } };
+
+APL_Complex z = _::smith(a, b1, s);
+
+   // the numerators of Smith's algorithm (e.g. Re a + r×Im a) can overflow
+   // although the quotient is finite, e.g. 1.7E308J1.7E308÷1J1. Then
+   // divide a÷2 (exactly) and double the quotient (Bugs43 #15).
+   //
+   if ((!isfinite(z.real()) || !isfinite(z.imag())) &&
+       isfinite(a.real()) && isfinite(a.imag()))
+      {
+        z = _::smith(APL_Complex(a.real() / 2, a.imag() / 2), b1, s);
+        z = APL_Complex(z.real() * 2, z.imag() * 2);
       }
 
+   return z;
+}
+//────────────────────────────────────────────────────────────────────────────
+ErrorCode
+ComplexCell::bif_divide_cc(Cell * Z, APL_Complex a, APL_Complex b)
+{
+   if (b.real() == 0.0 && b.imag() == 0.0)
+      {
+        if (a.real() != 0.0)   return E_DOMAIN_ERROR;
+        if (a.imag() != 0.0)   return E_DOMAIN_ERROR;
+        return IntCell::z1(Z);
+      }
+
+const APL_Complex z = divide(a, b);
    if (!isfinite(z.real()))   return E_DOMAIN_ERROR;
    if (!isfinite(z.imag()))   return E_DOMAIN_ERROR;
    return ComplexCell::zC(Z, z);

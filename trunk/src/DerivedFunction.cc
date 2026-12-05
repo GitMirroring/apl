@@ -21,6 +21,7 @@
 /** @file
 */
 
+#include "Bif_F12_EQUIV.hh"
 #include "Bif_OPER1_COMMUTE.hh"
 #include "Bif_OPER1_EACH.hh"
 #include "Bif_OPER1_REDUCE.hh"
@@ -600,15 +601,20 @@ DerivedFunction::eval_fill_B(cValue_R B) const
 Value_P
 DerivedFunction::reduce_fill(const cValue * A, const cValue & B) const
 {
-   if (oper != &Bif_OPER1_REDUCE::fun && oper != &Bif_OPER1_REDUCE1::fun)
-      return Value_P();
+const bool scan = oper == &Bif_OPER1_SCAN::fun ||
+                  oper == &Bif_OPER1_SCAN1::fun;   // Bugs43 #32
+   if (!scan && oper != &Bif_OPER1_REDUCE::fun &&
+                oper != &Bif_OPER1_REDUCE1::fun)   return Value_P();
+   if (scan && A)   return Value_P();
    if (!left_arg.is_function())   return Value_P();
 const Function * g = left_arg.get_function();
 
-   // the reduced axis: the last (/) or the first (⌿), or [X]
+   // the reduced axis: the last (/ \) or the first (⌿ ⍀), or [X]
    //
    if (B.get_rank() == 0)   return Value_P();
-sRank ax = (oper == &Bif_OPER1_REDUCE::fun) ? B.get_rank() - 1 : 0;
+const bool last_axis = oper == &Bif_OPER1_REDUCE::fun ||
+                       oper == &Bif_OPER1_SCAN::fun;
+sRank ax = last_axis ? B.get_rank() - 1 : 0;
    if (!!axis)
       {
         Cell cache;
@@ -619,10 +625,12 @@ sRank ax = (oper == &Bif_OPER1_REDUCE::fun) ? B.get_rank() - 1 : 0;
       }
 const ShapeItem len = B.get_shape_item(ax);
 
-   // the number of items that are folded: all (g/B) or the window of A g/B
+   // the number of items that are folded: all (g/B and the last item of
+   // g\B) or the window of A g/B. The window len+1 is valid, its result
+   // is empty along the axis (Bugs43 #32).
    //
 ShapeItem n = len;
-Shape shape_Z = B.get_shape().without_axis(ax);
+Shape shape_Z = scan ? B.get_shape() : B.get_shape().without_axis(ax);
    if (A)
       {
         Cell cache;
@@ -630,13 +638,17 @@ Shape shape_Z = B.get_shape().without_axis(ax);
             !A->get_cfirst(cache).is_near_int())   return Value_P();
         n = A->get_cfirst(cache).get_near_int();
         if (n < 0)   n = -n;
-        if (n == 0 || n > len)   return Value_P();
+        if (n == 0 || n > len + 1)   return Value_P();
         shape_Z = B.get_shape();
         shape_Z.set_shape_item(ax, len - n + 1);
       }
-   if (n == 0 || n > 10000)   return Value_P();   // identity, or too long
+   if (n == 0)   return Value_P();   // identity
 
-   // a1 g a2 g ... an for the (fill) items a of B
+   // a1 g a2 g ... an for the (fill) items a of B. All items are the same,
+   // so the fold of k+1 items is item g (the fold of k items), and once a
+   // fold no longer changes (e.g. +⍤0), all further folds are the same.
+   // A fold that keeps changing (e.g. ,⍤0) costs time and space that grow
+   // with n, therefore it is bounded (Bugs43 #32).
    //
 Value_P item;
    {
@@ -646,16 +658,46 @@ Value_P item;
      else   { item = Value_P(LOC);   item->next_ravel_Cell(cell);
               item->check_value(LOC); }
    }
+
+   // folds[k] is the fold of k+1 items (only the distinct ones for a scan)
+   //
+std::vector<Value_P> folds;
+   folds.push_back(item);
 Value_P acc = item;
-   for (ShapeItem i = 1; i < n; ++i)
+bool fixpoint = false;
+   for (ShapeItem i = 1; i < n && !fixpoint; ++i)
        {
+         if (i >= 10000)   return Value_P();   // too long
          const Token tok = g->eval_fill_AB(*item, *acc);
          if (!tok.is_apl_val())   return Value_P();
-         acc = tok.get_apl_val();
+         const Value_P next = tok.get_apl_val();
+         fixpoint = Bif_F12_EQUIV::do_eval_AB(*next, *acc);
+         acc = next;
+         if (scan && !fixpoint)   folds.push_back(acc);
        }
 
 Value_P Z(shape_Z, LOC);
-   loop(z, Z->nz_element_count())   Z->set_ravel_Value(z, acc.get());
+   if (scan)   // item k along the axis is the fold of k+1 items
+      {
+        ShapeItem h = 1;   // the items above ax
+        loop(r, ax)   h *= B.get_shape_item(r);
+        ShapeItem l = 1;   // the items below ax
+        for (sRank r = ax + 1; r < sRank(B.get_rank()); ++r)
+            l *= B.get_shape_item(r);
+        loop(hh, h)
+        loop(k, len)
+        {
+          const ShapeItem f = k < ShapeItem(folds.size()) ? k
+                                                         : folds.size() - 1;
+          loop(ll, l)   Z->next_ravel_Value(folds[f].get());
+        }
+        if (Z->element_count() == 0)   // prototype: the fold of one item
+           Z->set_ravel_Value(0, item.get());
+      }
+   else
+      {
+        loop(z, Z->nz_element_count())   Z->set_ravel_Value(z, acc.get());
+      }
    Z->check_value(LOC);
    return Z;
 }
@@ -696,6 +738,12 @@ const bool ext_B = A && !outer && !ext_A && B.element_count() == 1;
 Shape shape_Z = B.get_shape();
    if (outer)       shape_Z = A->get_shape() + B.get_shape();
    else if (ext_B)  shape_Z = A->get_shape();
+
+   // two single items: the shape of the one with the higher rank, like
+   // the non-empty f¨ (Bugs43 #22)
+   //
+   if (ext_B && A->element_count() == 1 && B.get_rank() > A->get_rank())
+      shape_Z = B.get_shape();
 
 const ShapeItem len_B = B.element_count();
 const ShapeItem count = shape_Z.get_volume();

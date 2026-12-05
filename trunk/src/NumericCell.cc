@@ -75,12 +75,23 @@ const double qct = Workspace::get_CT();
              // and otherwise divide the operand that gcd divides without
              // overflow (Bugs38 #17)
              //
-             const APL_Complex a = A->get_complex_value();
-             const APL_Complex b =    get_complex_value();
+             // If the gcd is BOTH real parts, then "the other one" is
+             // ambiguous and the product (with the operands in a fixed
+             // order) keeps A∧B ≡ B∧A (Bugs43 #9).
+             //
+             APL_Complex a = A->get_complex_value();
+             APL_Complex b =    get_complex_value();
              const APL_Float ra = a.real();
              const APL_Float rb = b.real();
-             if (rgcd == fabs(ra))   return ComplexCell::zC(Z, ra < 0 ? -b : b);
-             if (rgcd == fabs(rb))   return ComplexCell::zC(Z, rb < 0 ? -a : a);
+             if (fabs(ra) == fabs(rb))
+                {
+                  if (ra > rb || (ra == rb && a.imag() > b.imag()))
+                     std::swap(a, b);
+                }
+             else if (rgcd == fabs(ra))
+                return ComplexCell::zC(Z, ra < 0 ? -b : b);
+             else if (rgcd == fabs(rb))
+                return ComplexCell::zC(Z, rb < 0 ? -a : a);
 
              APL_Complex lcm = a * (b / rgcd);
              if (!isfinite(lcm.real()) || !isfinite(lcm.imag()))
@@ -1077,10 +1088,23 @@ const bool integral = a == nearbyint(a) && b == nearbyint(b);
 APL_Float err_b = integral ? 0.0 : b * DBL_EPSILON;
 APL_Float err_a = integral ? 0.0 : a * DBL_EPSILON;
 
+   // A result that lies within its own accumulated rounding error (more
+   // than 1E¯3 of its value) is noise: the operands are not commensurable
+   // within the precision of a double, e.g. 1∨○1 was 3.55E¯15. ISO leaves
+   // the GCD algorithm to the implementation; an error is better than such
+   // a questionable result (Bugs43 #16).
+   //
+#define GCD_RESULT(x, err_x)                                               \
+   { if ((err_x) > 1E-3*(x))                                               \
+        { MORE_ERROR() << "the arguments of the GCD/LCM are not "          \
+                          "commensurable within the precision of a double";\
+          return E_DOMAIN_ERROR; }                                         \
+     z = x;   return E_NO_ERROR; }
+
    enum { MAX_GCD_ITERATIONS = 5000 };
    loop(iteration, MAX_GCD_ITERATIONS)
        {
-         if (a == 0.0)   { z = b;   return E_NO_ERROR; }
+         if (a == 0.0)   GCD_RESULT(b, err_b)
          if (a <= 2*err_a && err_b <= 1E-3*b)   { z = b;   return E_NO_ERROR; }
 
          // Bugs28 #43: plain Euclid on doubles, stopping only on an
@@ -1111,7 +1135,7 @@ const APL_Float quotient = b / a;
 const APL_Float nearest = nearbyint(quotient);
          if (nearest != 0.0 &&
              fabs(quotient - nearest) < qct * fabs(nearest))
-            { z = a;   return E_NO_ERROR; }
+            GCD_RESULT(a, err_a)
 
          const APL_Float r = fmod(b, a);
          const APL_Float err_r = err_b + nearbyint((b - r) / a) * err_a;
@@ -1128,6 +1152,7 @@ const APL_Float nearest = nearbyint(quotient);
          err_a = err_r;
        }
 
+#undef GCD_RESULT
    return E_DOMAIN_ERROR;
 }
 //────────────────────────────────────────────────────────────────────────────

@@ -439,18 +439,20 @@ std::vector<ShapeItem> stack;
    return E_NO_ERROR;
 }
 //────────────────────────────────────────────────────────────────────────────
-/// true if \b tok is a dyadic operator: a primitive one, or a defined one
-/// (a symbol whose function is a dyadic operator, e.g. OP in - OP (10) 5,
-/// Bugs42 #21)
+/// true if \b tok is (or may be) a dyadic operator: a primitive one, or a
+/// name, which can be a defined one, e.g. OP in - OP (10) 5 (Bugs42 #21).
+///
+/// A name counts even if it is not (yet) a dyadic operator when the line
+/// is parsed: a function can be fixed before its operator (e.g. by )LOAD,
+/// which fixes the functions in alphabetical order), or a lambda operator
+/// can be assigned later on the same line (Bugs43 #14). Keeping the
+/// parentheses after a name that is not an operator changes nothing: e.g.
+/// X (1) 2 3 is X 1 2 3 also without merging (1) 2 3 into one literal.
 static bool
 is_dyadic_operator(const Token & tok)
 {
    if (tok.get_Class() == TC_OPER2)    return true;
-   if (tok.get_Class() != TC_SYMBOL)   return false;
-
-const Symbol * sym = tok.get_sym_ptr();
-const Function * fun = sym ? sym->get_function() : 0;
-   return fun && fun->is_operator() && fun->get_oper_valence() == 2;
+   return tok.get_Class() == TC_SYMBOL;
 }
 //────────────────────────────────────────────────────────────────────────────
 /// true if tos[pos] is a dyadic operator (see above), or the } of a lambda

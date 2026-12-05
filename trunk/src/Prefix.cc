@@ -41,6 +41,25 @@
 
 uint64_t Prefix::instance_counter = 0;
 
+//────────────────────────────────────────────────────────────────────────────
+/// return true if the statement that END ends is traced (⎕TRACE): every
+/// statement of a traced line, also before a ◊ (Bugs42 #38) and before a
+/// ←→ or ←← (the end of a THEN or ELSE clause, Bugs43 #43), but not the
+/// condition before →→. The int value of ←→ and →→ is a jump target, so
+/// the COND tokens keep their trace flag in int_val2 (see
+/// Executable::parse_body_line()).
+static bool
+is_traced_END(const Token & END)
+{
+   switch(END.get_tag())
+      {
+        case TOK_END:
+        case TOK_ENDL:    return END.get_int_val() & 1;
+        case TOK_IF_ELSE:
+        case TOK_IF_END:  return END.get_int_val2() & 1;
+        default:          return false;
+      }
+}
 //════════════════════════════════════════════════════════════════════════════
 Prefix::Prefix(StateIndicator & _si, const Token_string & _body)
    : instance(++instance_counter),
@@ -980,7 +999,12 @@ Prefix::do_shift(TokenClass next) const
              // DOP B must always SHIFT the DOP, also with an axis between
              // DOP and B, e.g. ⌽⍤[1]1 ⊢M (Bugs38 #74).
              //
-             if (next == TC_OPER2)   return true;
+             // But a member named like a dyadic operator is a value, see
+             // below (Bugs43 #12).
+             //
+             if (next == TC_OPER2 &&
+                 !(body[PC].get_Class() == TC_SYMBOL && is_member_access(PC)))
+                return true;
              if (is_OPER2_left_of_RO(PC - 1))   return true;
 
              // A strand must SHIFT if best_phrase binds weakly, but a grouped
@@ -1635,6 +1659,7 @@ const int offset = body[rbra].get_int_val2();
 Prefix_PC
 Prefix::value_head(Prefix_PC pc) const
 {
+bool indexed = false;   // pc has skipped an index [...]
    for (;;)
        {
          if (pc >= body.end_PC())   return pc;
@@ -1645,15 +1670,25 @@ Prefix::value_head(Prefix_PC pc) const
               if (lbra >= body.end_PC() ||
                   body[lbra].get_Class() != TC_L_BRACK)   return pc;
               pc = lbra + 1;
+              indexed = true;
             }
          else if (tok.get_Class() == TC_INDEX &&   // V[1] (collapsed)
                   tok.get_tag() != TOK_FAXIS)
             {
               pc = pc + 1;
+              indexed = true;
             }
          else if (tok.get_Class() == TC_SYMBOL && is_member_access(pc))
             {
               pc = pc + 2;   // the name left of the .
+            }
+         else if (indexed && tok.get_Class() == TC_R_PARENT &&
+                  is_value_parenthesis(pc))   // (⌽W)[2] (Bugs43 #11)
+            {
+              const Prefix_PC lpar = pc + tok.get_int_val2();
+              if (lpar >= body.end_PC() ||
+                  body[lpar].get_Class() != TC_L_PARENT)   return pc;
+              return lpar;   // the head of (...)[...]
             }
          else return pc;
        }
@@ -1710,40 +1745,47 @@ Prefix::is_value_parenthesis(Prefix_PC pc) const
 
 TokenClass next = body[pc].get_Class();
 
-   if (next == TC_R_BRACK)   // skip [ ... ]
+   // skip all index groups, e.g. both of NN[1 2][1] in (⌽⍣NN[1 2][1])
+   // (Bugs43 #13)
+   //
+   for (;;)
       {
-        const int offset = body[pc].get_int_val2();
-        pc = pc + offset;
-        Assert1(body[pc].get_Class() == TC_L_BRACK);   // opening [
-        ++pc;   // was missing: landed on '[' itself instead of past it,
-                // misclassifying e.g. (⌽[X]) as a value instead of a
-                // function
-        if (pc >= body.end_PC())   return true;   // syntax error
-        next = body[pc].get_Class();
-      }
-   else if (next == TC_INDEX)   // TOK_FAXIS, or TOK_INDEX after a name
-      {
-        // a literal axis after a name, e.g. (AVG[1]) or (⌽OPX[1]), is not
-        // collapsed to TOK_FAXIS (the parser cannot see that the name is a
-        // function), but it is skipped here in the same way (Bugs38 #30).
-        //
-        // skip a literal function axis, e.g. (⌽[1]). Parser::
-        // optimize_literal_axes() already collapsed the [ ... ] triple
-        // above into this single TOK_FAXIS token before Prefix.cc ever
-        // runs, so the TC_R_BRACK case above (which expects the
-        // original, unoptimized triple) never matches it. Without this,
-        // next stayed TC_INDEX, matched none of the checks below, and
-        // fell through to the final "return true" -- misclassifying
-        // (⌽[1]) as a value parenthesis, deferring reduction of
-        // whatever dyadic expression is next in the wrong direction
-        // (e.g. (⌽[1])2 3⍴⍳6 silently reduced as (⌽[1])2 first, giving
-        // 3 2⍴⍳6 instead of (⌽[1])(2 3⍴⍳6)). Found via the new (F C)
-        // grammar phrase below/Bugs26 #5, which is what first made
-        // (⌽[1]) reducible at all instead of an immediate SYNTAX ERROR.
-        //
-        ++pc;
-        if (pc >= body.end_PC())   return true;   // syntax error
-        next = body[pc].get_Class();
+        if (next == TC_R_BRACK)   // skip [ ... ]
+           {
+             const int offset = body[pc].get_int_val2();
+             pc = pc + offset;
+             Assert1(body[pc].get_Class() == TC_L_BRACK);   // opening [
+             ++pc;   // was missing: landed on '[' itself instead of past it,
+                     // misclassifying e.g. (⌽[X]) as a value instead of a
+                     // function
+             if (pc >= body.end_PC())   return true;   // syntax error
+             next = body[pc].get_Class();
+           }
+        else if (next == TC_INDEX)   // TOK_FAXIS, or TOK_INDEX after a name
+           {
+             // a literal axis after a name, e.g. (AVG[1]) or (⌽OPX[1]), is not
+             // collapsed to TOK_FAXIS (the parser cannot see that the name is a
+             // function), but it is skipped here in the same way (Bugs38 #30).
+             //
+             // skip a literal function axis, e.g. (⌽[1]). Parser::
+             // optimize_literal_axes() already collapsed the [ ... ] triple
+             // above into this single TOK_FAXIS token before Prefix.cc ever
+             // runs, so the TC_R_BRACK case above (which expects the
+             // original, unoptimized triple) never matches it. Without this,
+             // next stayed TC_INDEX, matched none of the checks below, and
+             // fell through to the final "return true" -- misclassifying
+             // (⌽[1]) as a value parenthesis, deferring reduction of
+             // whatever dyadic expression is next in the wrong direction
+             // (e.g. (⌽[1])2 3⍴⍳6 silently reduced as (⌽[1])2 first, giving
+             // 3 2⍴⍳6 instead of (⌽[1])(2 3⍴⍳6)). Found via the new (F C)
+             // grammar phrase below/Bugs26 #5, which is what first made
+             // (⌽[1]) reducible at all instead of an immediate SYNTAX ERROR.
+             //
+             ++pc;
+             if (pc >= body.end_PC())   return true;   // syntax error
+             next = body[pc].get_Class();
+           }
+        else break;
       }
 
    // a niladic lambda (or function) as the right operand of a dyadic
@@ -1818,18 +1860,10 @@ TokenClass next = body[pc].get_Class();
         //  pc
         //
         // result is a value unless (val) is the right function operand
-        // of a dyadic operator
+        // of a dyadic operator, also with an axis between the operator
+        // and (val), e.g. (⌽⍤[1](S.n)) (Bugs43 #13)
         //
-        next = body[pc].get_Class();
-        if (next == TC_OPER2)   return false;
-        if (next == TC_SYMBOL)   // resolve symbol if necessary
-           {
-             const Symbol * sym = body[pc].get_sym_ptr();
-             const Function * fun = sym->get_function();
-             return ! (fun && fun->is_operator() &&
-                       fun->get_oper_valence() == 2);
-           }
-        return true;
+        return !is_OPER2_left_of_RO(pc - 1);
       }
 
    // dyadic operator with numeric function argument, for example:  ⍤ 0,
@@ -1869,8 +1903,12 @@ Prefix::is_OPER2_left_of_RO(Prefix_PC pc) const
 
    // a defined dyadic operator, e.g. (⌽ OPV 1) (Bugs38 #30)
    //
+   // But a member S.d is a value, also if a global operator d exists
+   // (Bugs43 #12).
+   //
    if (body[pc].get_Class() == TC_SYMBOL)
       {
+        if (is_member_access(pc))   return false;
         const Symbol * sym = body[pc].get_sym_ptr();
         const Function * fun = sym->get_function();
         return fun && fun->is_operator() && fun->get_oper_valence() == 2;
@@ -2156,11 +2194,11 @@ Prefix_PC p = pc + 2;   // the name left of the .
    if (body[p].get_Class() != TC_SYMBOL)   return false;   // e.g. +.F
 
    // in a chain S.b.c only the head S is a global name; b is a member
-   // even if a function b exists (Bugs40 #19)
+   // even if a function b exists (Bugs40 #19). Only a . continues the
+   // chain, not e.g. the ⍣ in NEG⍣S.a (Bugs43 #24).
    //
    while (p + 2 < body.end_PC() &&
-          (body[p + 1].get_tag() == TOK_OPER2_INNER ||
-           body[p + 1].get_Class() == TC_OPER2) &&
+          body[p + 1].get_tag() == TOK_OPER2_INNER &&
           body[p + 2].get_Class() == TC_SYMBOL)   p = p + 2;
 
 const Symbol * sym = body[p].get_sym_ptr();
@@ -3281,6 +3319,34 @@ Value_P     C = at2().get_function_axis();
 DerivedFunction * derived = get_fun_oper_slot(0, F, 0, C, LOC);
 
    pop_args_push_result(Token(TOK_FUN2, derived));
+   set_action(RA_CONTINUE);
+}
+//────────────────────────────────────────────────────────────────────────────
+void
+Prefix::reduce_F_C_GOTO_B()
+{
+   Assert1(prefix_len == 4);
+
+   // a primitive function with axis left of → (as an expression), e.g.
+   // ⌽[1]→B or 2↑[1]→B. F C alone is never reduced, so bind the axis to
+   // F here (like reduce_LPAR_F_C_RPAR()) and let F GOTO B
+   // (reduce_END_GOTO_B_()) do the rest (Bugs43 #23).
+   //
+cFunction_P F = at0().get_function();
+Value_P     C = at1().get_function_axis();
+
+DerivedFunction * derived = get_fun_oper_slot(0, F, 0, C, LOC);
+
+const Token_loc tl_F_C(Token(TOK_FUN2, derived), at(0));
+const Token_loc tl_GOTO(at(2).get_token(), at(2));
+const Token_loc tl_B(at(3).get_token(), at(3));
+   pop_and_discard();   // F
+   pop_and_discard();   // C
+   pop_and_discard();   // →
+   pop_and_discard();   // B
+   push(tl_B);
+   push(tl_GOTO);
+   push(tl_F_C);
    set_action(RA_CONTINUE);
 }
 //────────────────────────────────────────────────────────────────────────────
@@ -4910,8 +4976,11 @@ Prefix::reduce_A_B__()
    // never the PC of a Token_loc (which shall not be a position in body).
    //
 
-   if (body[PC].get_Class() == TC_OPER2 ||   // case 1.
-       is_OPER2_left_of_RO(PC - 1))             // with axis (Bugs38 #74)
+   // at the end of the body (e.g. of a ⍎) no token is left of A (Bugs43 #5)
+   //
+   if (PC < body.end_PC() &&
+       (body[PC].get_Class() == TC_OPER2 ||    // case 1.
+        is_OPER2_left_of_RO(PC - 1)))           // with axis (Bugs38 #74)
       {
         /* case 1:
 
@@ -5095,10 +5164,7 @@ Prefix::reduce_END_VOID__()
    if (ssize() != 2)   syntax_error(LOC);
 
 const bool end_of_line = at0().get_tag() == TOK_ENDL;
-// every statement of a traced line, also before a ◊ (Bugs42 #38), but
-// not →→ or ←→, whose value is a jump target, not a trace flag
-const bool trace = (at0().get_tag() == TOK_ENDL ||
-                    at0().get_tag() == TOK_END) && (at0().get_int_val() & 1);
+const bool trace = is_traced_END(at0());
 
    handle_ELSE(at0(), 3);
 
@@ -5136,10 +5202,7 @@ Prefix::reduce_END_B__()
 
 const Token END = pop().get_token();   // pop END
 const bool end_of_line = END.get_tag() == TOK_ENDL;
-// every statement of a traced line, also before a ◊ (Bugs42 #38), but
-// not →→ or ←→, whose value is a jump target, not a trace flag
-const bool trace = (END.get_tag() == TOK_ENDL || END.get_tag() == TOK_END) &&
-                   (END.get_int_val() & 1);
+const bool trace = is_traced_END(END);
 
 Token B = pop().get_token();   // pop B
 
@@ -5243,7 +5306,7 @@ Prefix::reduce_END_GOTO__()   // Escape ( → )
 
    si.fun_oper_cache.reset();
 
-const bool trace = at0().get_Class() == TC_END && (at0().get_int_val() & 1);
+const bool trace = is_traced_END(at0());
    if (trace)
       {
         Token esc(TOK_ESCAPE);
@@ -5295,6 +5358,23 @@ Prefix::reduce_END_GOTO_B_()
 
    Assert1(prefix_len == 3);
 
+   // a lambda cannot branch. Its fix-time check (Executable::
+   // compute_lambda_body()) rejects →B at the start of a statement, but
+   // cannot know if a name left of → is a value (A→B) or a function, e.g.
+   // {F→0} with a defined function F, which ended the interpreter
+   // (Bugs39 #5).
+   // This holds for an empty B as well, i.e. before the pass-through
+   // below: {F→⍬} is as wrong as {1+→⍬} (Bugs43 #20).
+   //
+   if (const UserFunction * ufun = si.get_executable()->get_exec_ufun())
+      {
+        if (ufun->is_lambda())
+           {
+             MORE_ERROR() << "→ is not allowed in λ expression";
+             syntax_error(LOC);
+           }
+      }
+
    // → as an expression (GNU APL extension), i.e. F → B or M → B as in
    // Q←Q×→N: a non-empty B branches (and abandons the rest of the
    // statement) like a leftmost →B. An empty B does not branch; it is
@@ -5339,31 +5419,31 @@ Prefix::reduce_END_GOTO_B_()
         syntax_error(LOC);
       }
 
-   // a lambda cannot branch. Its fix-time check (Executable::
-   // compute_lambda_body()) rejects →B at the start of a statement, but
-   // cannot know if a name left of → is a value (A→B) or a function, e.g.
-   // {F→0} with a defined function F, which ended the interpreter
-   // (Bugs39 #5).
-   //
-   if (const UserFunction * ufun = si.get_executable()->get_exec_ufun())
-      {
-        if (ufun->is_lambda())
-           {
-             MORE_ERROR() << "→ is not allowed in λ expression";
-             syntax_error(LOC);
-           }
-      }
-
    si.fun_oper_cache.reset();
 
    // at0() is either TOK_ENDL (end of line), or one of TOK_END, TOK_FUN12,
    //       or TOK_OPER1
    //
-const bool end_of_line = at0().get_tag() == TOK_ENDL;
-// every statement of a traced line, also before a ◊ (Bugs42 #38), but
-// not →→ or ←→, whose value is a jump target, not a trace flag
-const bool trace = (at0().get_tag() == TOK_ENDL ||
-                    at0().get_tag() == TOK_END) && (at0().get_int_val() & 1);
+   // the END token of the statement: at0() for a leftmost →B, but for
+   // F → B or M → B (→ as an expression) it is the leftmost token of the
+   // statement, which is not yet read (Bugs43 #43)
+   //
+const Token * stat_end = &at0();
+   if (stat_end->get_Class() != TC_END)
+      {
+        stat_end = 0;
+        for (Prefix_PC pc = PC; pc < body.end_PC(); ++pc)
+            {
+              if (body[pc].get_Class() == TC_END)
+                 {
+                   stat_end = &body[pc].get_token();
+                   break;
+                 }
+            }
+      }
+
+const bool end_of_line = stat_end && stat_end->get_tag() == TOK_ENDL;
+const bool trace = stat_end && is_traced_END(*stat_end);
 
    // →LAB vs →4/→2+2: si.jump() below always tags a real branch-back
    // result as TOK_BRANCH_INT since it only ever sees the resolved
@@ -5787,10 +5867,7 @@ Prefix::reduce_RETC_GOTO_B_()
    //       or TOK_OPER1
    //
 const bool end_of_line = at0().get_tag() == TOK_ENDL;
-// every statement of a traced line, also before a ◊ (Bugs42 #38), but
-// not →→ or ←→, whose value is a jump target, not a trace flag
-const bool trace = (at0().get_tag() == TOK_ENDL ||
-                    at0().get_tag() == TOK_END) && (at0().get_int_val() & 1);
+const bool trace = is_traced_END(at0());
 
    // see the matching comment in reduce_END_GOTO_B_()
 const bool is_label = at2().get_tag() == TOK_APL_VALUE5;

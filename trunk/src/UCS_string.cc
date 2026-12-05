@@ -514,8 +514,14 @@ bool seen_digit = false;   // once true, whitespace/sign are no longer
         if (uni > UNI_9)                break;      // non-digit
 
         seen_digit = true;
-        ret *= 10;
-        ret += uni - UNI_0;
+
+        // saturate at INT_MAX rather than overflow (undefined behaviour),
+        // so that the callers' range checks see a too-large value as such,
+        // e.g. ]USERCMD ]QR {⍵} 4294967297 was mode 1 (Bugs43 #49)
+        //
+        const int digit = uni - UNI_0;
+        if (ret > (INT_MAX - digit) / 10)   ret = INT_MAX;
+        else                                ret = 10*ret + digit;
       }
 
    return negative ? -ret : ret;

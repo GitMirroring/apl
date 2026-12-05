@@ -1462,26 +1462,29 @@ vector<double> SI;   SI.reserve(ec_A);   // imaginary parts
    // Its parts mix the noise of the parts of R[q] in R[q]÷lead.
    //
    // w_r = |lead_r|÷|lead|² and w_i = |lead_i|÷|lead|², computed without
-   // squaring the (possibly huge) parts (Bugs42 #15)
+   // squaring the (possibly huge) parts (Bugs42 #15). The noise is divided
+   // by m = max(|lead_r|, |lead_i|) BEFORE it is weighted, since 1÷m
+   // overflows for a denormal m (Bugs43 #10).
    //
-double w_r = 0.0, w_i = 0.0;
+double w_r = 0.0, w_i = 0.0, m = 1.0;
    {
      Cell cache;
      const Cell & lead = B.get_cravel(ec_B - 1, cache);
      const double lead_r = fabs(lead.get_real_value());
      const double lead_i = fabs(lead.get_imag_value());
-     const double m = fmax(lead_r, lead_i);
-     if (m > 0.0)
+     const double max_ri = fmax(lead_r, lead_i);
+     if (max_ri > 0.0)
         {
+          m = max_ri;
           const double lr = lead_r / m;
           const double li = lead_i / m;
           const double n2 = lr*lr + li*li;   // in [1, 2]
-          w_r = (lr / n2) / m;
-          w_i = (li / n2) / m;
+          w_r = lr / n2;
+          w_i = li / n2;
         }
    }
-#define NOISE_Q(q)   (NOISE(q)*w_r + NOISE_I(q)*w_i)
-#define NOISE_QI(q)  (NOISE_I(q)*w_r + NOISE(q)*w_i)
+#define NOISE_Q(q)   ((NOISE(q)/m)*w_r + (NOISE_I(q)/m)*w_i)
+#define NOISE_QI(q)  ((NOISE_I(q)/m)*w_r + (NOISE(q)/m)*w_i)
 
 Value_P Z(2, LOC);   // Z is quotient Z1 and remainder Z2
    if (need_complex)
@@ -1518,7 +1521,10 @@ Value_P Z(2, LOC);   // Z is quotient Z1 and remainder Z2
                    continue;
                  }
 
-              const Complex factor = Rq / D[0];
+              // not Rq / D[0]: std::complex division overflows in
+              // between, e.g. 1E308J1E308 ⌹[9] 1J1 (Bugs43 #15)
+              //
+              const Complex factor = ComplexCell::divide(Rq, D[0]);
               Q.push_back(factor);
 
               // 2. subtract scaled B from R

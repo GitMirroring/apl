@@ -60,6 +60,12 @@ bool IO_Files::abandon_apl_read = false;
 int IO_Files::abandoned_reads = 0;
 bool IO_Files::line_error_pending = false;
 ofstream IO_Files::current_testreport;
+/// true while a testcase that keeps reading input after its end is ended
+/// from inside the read (Bugs41 #8): the arguments of the read (e.g. of
+/// ⎕INP) are then still owned by the C++ frame of the reading function and
+/// must not be reported (and erased) as stale values (Bugs43 #44)
+static bool ending_inside_read = false;
+
 //════════════════════════════════════════════════════════════════════════════
 UTF8_string IO_Files::summary_path("testcases/summary.log");
 APL_time_us IO_Files::start_usecs = 0;
@@ -440,7 +446,9 @@ IO_Files::get_file_line(UTF8_string & line, bool & eof)
                        InputFile::files_todo.erase(
                                   InputFile::files_todo.begin() + 1,
                                   InputFile::files_todo.end());
+                       ending_inside_read = true;
                        end_of_current_file();
+                       ending_inside_read = false;
                        print_summary();
                        need_total = false;
                        cleanup(true);
@@ -698,15 +706,21 @@ bool first_line = false;
 
    for (;;)
        {
-         const int cc = fgetc(input->file);
+         int cc = fgetc(input->file);
          if (cc == EOF)   // end of file
             {
-              if (file_line.size())   break;   // EOF, but we have chars
-
-              // the ]FILE_CTL skip mode is restored when the file is
-              // closed, see InputFile::close_current_file()
-              eof = true;
-              return;
+              // EOF, but we have chars: a last line without final newline
+              // is a line like any other, also for the HTML un-escaping,
+              // the )COPY filter, and ]FILE_CTL (Bugs43 #39)
+              //
+              if (file_line.size())   cc = '\n';
+              else
+                 {
+                   // the ]FILE_CTL skip mode is restored when the file is
+                   // closed, see InputFile::close_current_file()
+                   eof = true;
+                   return;
+                 }
             }
 
          if (cc == '\n' || cc == 2)   // end of line or ^B
@@ -795,9 +809,15 @@ bool first_line = false;
       CERR << "read_file_line() -> " << file_line << endl;
 }
 //════════════════════════════════════════════════════════════════════════════
+/// true while finish_tests() runs: its end_of_current_file() must not
+/// exit via --OFF (Bugs43 #34)
+static bool finishing_tests = false;
+
 int
 IO_Files::finish_tests(int exit_val, bool explicit_code)
 {
+   finishing_tests = true;
+
    // the run is over (and was reported) if no testcase runs and the total
    // was printed: then an explicit )OFF 0 exits with 0 (Bugs41 #71)
    //
@@ -857,6 +877,7 @@ UTF8_string name;
         need_total = false;
       }
 
+   finishing_tests = false;
    if ((total_errors || not_run) && exit_val == 0 &&
        !(explicit_code && run_over))   return 1;
    return exit_val;
@@ -997,7 +1018,7 @@ const bool testcase_ends = InputFile::is_validating();
 
         // check for stale values and indices
         //
-        if (current_testreport.is_open())
+        if (current_testreport.is_open() && !ending_inside_read)
            {
              if (Value::print_incomplete(current_testreport))
                 {
@@ -1104,7 +1125,7 @@ const bool testcase_ends = InputFile::is_validating();
 
    InputFile::files_todo.erase(InputFile::files_todo.begin());
 
-   if (UserPreferences::uprefs.auto_OFF &&
+   if (UserPreferences::uprefs.auto_OFF && !finishing_tests &&
        ! InputFile::files_todo.size())   // like )OFF (Bugs42 #22)
       Command::cmd_OFF(0, true);
 

@@ -564,6 +564,10 @@ Error::error_name(ErrorCode err)
 static ErrorCode
 maybe_convert_to_domain_error(ErrorCode code, StateIndicator * si)
 {
+   // E_COMMAND_PUSHED is no APL error but the internal signal of ⍎ that a
+   // command shall run after the statement (Bugs43 #35)
+   //
+   if (code == E_COMMAND_PUSHED)   return code;
    if (si && si->get_inherited_exec_property(3))   return E_DOMAIN_ERROR;
    return code;
 }
