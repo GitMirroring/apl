@@ -151,7 +151,7 @@ const double qct = Workspace::get_CT();
    // Bugs37 #11: a tiny nonzero float (e.g. 1E¯11) is near the integer 0,
    // but must not be snapped to 0 (same guard as Bugs31 #15 for A!B).
    //
-   if (A->is_near_int64_t() && is_near_int64_t() &&
+   if (A->is_near_int64_abs() && is_near_int64_abs() &&
        !A->is_snapped_to_0() && !is_snapped_to_0())
       {
         if (!A->is_near_int64_t())   return E_DOMAIN_ERROR;
@@ -270,7 +270,7 @@ const bool A_snapped_nonzero = A->is_near_int64_t() &&
 const bool B_snapped_nonzero =    is_near_int64_t() &&
                  get_checked_near_int() == 0 &&    get_real_value() != 0.0;
 
-   if (A->is_near_int64_t() && is_near_int64_t()
+   if (A->is_near_int64_abs() && is_near_int64_abs()
        && !A_snapped_nonzero && !B_snapped_nonzero)
       {
 const APL_Integer K = A->get_checked_near_int();
@@ -354,7 +354,7 @@ const bool A_snap0 = A->is_near_int() && A->get_real_value() != 0.0 &&
                       nearbyint(A->get_real_value()) == 0.0;
 const bool B_snap0 =    is_near_int() &&    get_real_value() != 0.0 &&
                       nearbyint(   get_real_value()) == 0.0;
-   if (chow == '0' && A->is_near_int() && is_near_int()
+   if (chow == '0' && A->is_near_int_abs() && is_near_int_abs()
        && !A_snap0 && !B_snap0)
       return IntCell::z0(Z);
    Assert(chow == '0' || chow == '-');
@@ -368,7 +368,7 @@ const bool B_snap0 =    is_near_int() &&    get_real_value() != 0.0 &&
    // Not for a B that merely snaps to 0, e.g. ¯1!¯1E¯14: then N is ¯0 and
    // NK is ¯1 (Bugs39 #20).
    //
-   if (row == 6 && A->is_near_int() && is_near_int() && !B_snap0)
+   if (row == 6 && A->is_near_int_abs() && is_near_int_abs() && !B_snap0)
       {
         const APL_Float N = nearbyint(r_B);
         const APL_Float K = nearbyint(r_A);
@@ -601,7 +601,7 @@ const double qct = Workspace::get_CT();
    // is_near_int() alone doesn't exclude).
    // Bugs37 #11: see the LCM function above.
    //
-   if (A->is_near_int64_t() && is_near_int64_t() &&
+   if (A->is_near_int64_abs() && is_near_int64_abs() &&
        !A->is_snapped_to_0() && !is_snapped_to_0())
       {
         const APL_Integer a = A->get_checked_near_int();
@@ -674,7 +674,7 @@ NumericCell::real_binomial(Cell * Z, const Cell * A) const
      const APL_Float r_B = get_real_value();
      const APL_Float r_B__A = as_double(r_B - r_A);
      APL_Float K = -1.0;   // no fast path
-     if (r_A >= 0.0 && r_A <= 170.0 && A->is_near_int() &&
+     if (r_A >= 0.0 && r_A <= 170.0 && A->is_near_int_abs() &&
          !(nearbyint(r_A) == 0.0 && r_A != 0.0))
         K = nearbyint(r_A);
      else if (r_B__A >= 0.0 && r_B__A <= 170.0 &&
@@ -1117,11 +1117,11 @@ APL_Float err_a = integral ? 0.0 : a * DBL_EPSILON;
          // (1E10) already divides b (1E30) closely enough.
          //
          // Check the quotient b÷a for a near-integer RELATIVE to its
-         // own (possibly huge) magnitude -- not integral_within()'s
+         // own (possibly huge) magnitude -- not an
          // absolute-qct window, which is far too tight once the
          // quotient itself reaches astronomical size (e.g. 1E20): a
          // deviation of 1E¯7 is negligible relative to a quotient of
-         // 1E9, but nowhere near integral_within()'s ~1E¯13 absolute
+         // 1E9, but nowhere near an ~1E¯13 absolute
          // band. A near-integer quotient means b is (tolerantly) an
          // exact multiple of a, so a is already the gcd.
          //
@@ -1226,8 +1226,12 @@ APL_Float Q = 1.0;
        }
 
    if (negate)   Q = -Q;
-   if (is_near_int64_t(Q))   return IntCell::zI(Z, near_int(Q));
-   else                      return FloatCell::zF(Z, Q);
+   // only an EXACT integer Q becomes an IntCell; a computed Q close to an
+   // integer is not rounded to it (no near-integer result demotion).
+   //
+   if (Q < LARGE_INT && Q > SMALL_INT && Q == nearbyint(Q))
+      return IntCell::zI(Z, APL_Integer(Q));
+   return FloatCell::zF(Z, Q);
 }
 //────────────────────────────────────────────────────────────────────────────
 

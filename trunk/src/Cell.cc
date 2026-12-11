@@ -451,8 +451,9 @@ Cell::is_near_int(APL_Float value)
 
 const APL_Float result = nearbyint(value);
 const APL_Float diff = value - result;
-   if (diff >= INTEGER_TOLERANCE)    return false;
-   if (diff <= -INTEGER_TOLERANCE)   return false;
+const APL_Float tol = integer_tolerance(value);
+   if (diff >= tol)    return false;
+   if (diff <= -tol)   return false;
 
    return true;
 }
@@ -466,8 +467,9 @@ Cell::is_near_int64_t(APL_Float value)
 
 const APL_Float result = nearbyint(value);
 const APL_Float diff = value - result;
-   if (diff >=  INTEGER_TOLERANCE)   return false;
-   if (diff <= -INTEGER_TOLERANCE)   return false;
+const APL_Float tol = integer_tolerance(value);
+   if (diff >=  tol)   return false;
+   if (diff <= -tol)   return false;
 
    return true;
 }
@@ -480,8 +482,9 @@ Cell::near_int(APL_Float value)
 
 const APL_Float result = nearbyint(value);
 const APL_Float diff = value - result;
-   if (diff >  INTEGER_TOLERANCE)   DOMAIN_ERROR;
-   if (diff < -INTEGER_TOLERANCE)   DOMAIN_ERROR;
+const APL_Float tol = integer_tolerance(value);
+   if (diff >  tol)   DOMAIN_ERROR;
+   if (diff < -tol)   DOMAIN_ERROR;
 
    if (result > 0.0)   return   APL_Integer(0.3 + result);
    else                return - APL_Integer(0.3 - result);

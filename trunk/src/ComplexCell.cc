@@ -1090,8 +1090,9 @@ ComplexCell::get_near_int() const
 const APL_Float val = value.cval[0];
 const APL_Float result = round(val);
 const APL_Float diff = val - result;
-   if (diff > INTEGER_TOLERANCE)    DOMAIN_ERROR;
-   if (diff < -INTEGER_TOLERANCE)   DOMAIN_ERROR;
+const APL_Float tol = Cell::integer_tolerance(val);
+   if (diff > tol)    DOMAIN_ERROR;
+   if (diff < -tol)   DOMAIN_ERROR;
 
    if (result > 0.0)   return   APL_Integer(result + 0.3);
    else                return - APL_Integer(0.3 - result);
@@ -1560,8 +1561,8 @@ const double qct = Workspace::get_CT();
      //
      if (!isfinite(qr) || !isfinite(qi))   return IntCell::z0(Z);
 
-     const bool huge_r = !isfinite(qr) || qr > 4.5E15;
-     const bool huge_i = !isfinite(qi) || qi > 4.5E15;
+     const bool huge_r = !isfinite(qr) || qr >= FIRST_INTEGRAL_DOUBLE;
+     const bool huge_i = !isfinite(qi) || qi >= FIRST_INTEGRAL_DOUBLE;
      if ((huge_r || huge_i) && (huge_r || qr == 0.0) && (huge_i || qi == 0.0))
         return IntCell::z0(Z);
    }
@@ -1576,15 +1577,22 @@ const double qct = Workspace::get_CT();
             fabs(quot.imag() - ni) <= tolerance)   return IntCell::z0(Z);
 
         // a quotient that is a Gaussian integer within ⎕CT, like
-        // Cell::integral_within() on the real path, e.g. 3|2.9999999999999J3
-        // (instead of B being tolerantly equal to A×⌊B÷A, Bugs40 #45)
+        // Cell::tolerantly_integral() on the real path, e.g.
+        // 3|2.9999999999999J3 (instead of B being tolerantly equal to
+        // A×⌊B÷A, Bugs40 #45).
         //
-        // A nearby Gaussian integer 0 is never a match, like on the real
-        // path, e.g. 1E14|1J1 is 1J1 (Bugs41 #21)
+        // This includes the Gaussian integer 0 (as on the real path and
+        // in ISO 13751), e.g. 1E14|1J1 is 0 like 1E14|1E0 (formerly 0 was
+        // never a match, Bugs41 #21, so that A|B was not symmetric
+        // around 0).
         //
-        if ((nr != 0.0 || ni != 0.0) &&
-            fabs(quot.real() - nr) < qct &&
-            fabs(quot.imag() - ni) < qct)   return IntCell::z0(Z);
+        if (nr == 0.0 && ni == 0.0)
+           {
+             if (fabs(quot.real()) <= qct && fabs(quot.imag()) <= qct)
+                return IntCell::z0(Z);
+           }
+        else if (fabs(quot.real() - nr) < qct &&
+                 fabs(quot.imag() - ni) < qct)   return IntCell::z0(Z);
       }
 
    // complex floor of quot
