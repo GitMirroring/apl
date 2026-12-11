@@ -8,3 +8,7 @@
 ]CONFIG
 )CONFIG
 )off
+]KEYB XKDB
+]KEYB XKBD
+)of
+)off

@@ -5917,7 +5917,11 @@ K
       oldest entry returns (e.g. after →⎕LC), then its result is the result
       of @b{55 ⎕CR}. The variables in @b{B} are not erased.
 
-      @b{55 ⎕CR} is only allowed in immediate execution. Every entry must
+      @b{55 ⎕CR} is only allowed in immediate execution, and only in a
+      workspace file written by )DUMP while it is being )LOADed (where it
+      restores the )SI). Elsewhere, the variables in @b{B} could have been
+      changed after @b{54 ⎕CR}; changing them in the file is, like any other
+      change of a dumped workspace file, at the user's own risk. Every entry must
       be one of a defined function (or operator), of a lambda, of ⍎, or of
       a macro (e.g. of the @b{¨} in @b{F¨B}). A native function that an
       entry uses is found by its name, like a defined function. A function
@@ -5960,13 +5964,13 @@ K
 DOMAIN ERROR
 FOO[2]  Z←K÷D
           ^^
-      T←54 ⎕CR 1
-      )SIC
-      55 ⎕CR T
+      )DUMP FOO_WS
+      )CLEAR
+      )LOAD FOO_WS
       )SIS
 FOO[2]  Z←K÷D
           ^^
-*  55 ⎕CR T
+*  FOO 2 3
    ^
       D←5
       →⎕LC

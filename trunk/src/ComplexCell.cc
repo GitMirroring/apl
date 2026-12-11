@@ -2011,27 +2011,34 @@ double z_i;
 //════════════════════════════════════════════════════════════════════════════
 //════════════════════════════════════════════════════════════════════════════
 //════════════════════════════════════════════════════════════════════════════
+// The zV() factories store a value in the smallest cell type that holds it
+// EXACTLY: a float only becomes an IntCell if it IS an integer (in the
+// int64_t range), and a complex only becomes real if its imaginary part IS 0.
+// They formerly used INTEGER_TOLERANCE (an absolute 1E¯10) and thereby
+// silently changed computed results, e.g. 3E¯12 → 0 or 1.00000000001 → 1
+// (A∘B, A⊥B, ...). No tolerance must be applied here.
+//
 ErrorCode
 ComplexCell::zV(Cell * Z, APL_Float flt)
 {
-   if (!Cell::is_near_int64_t(flt))   return FloatCell::zF(Z, flt);
+   if (flt <= LARGE_INT && flt >= SMALL_INT && flt == nearbyint(flt))
+      return IntCell::zI(Z, APL_Integer(flt));
 
-   return flt < 0 ? IntCell::zI(Z, -int64_t(0.5 - flt))
-                  : IntCell::zI(Z,  int64_t(0.5 + flt));
+   return FloatCell::zF(Z, flt);   // incl. NaN (all comparisons above fail)
 }
 //──────────────────────────────────────────────────────────────────────────
 ErrorCode
 ComplexCell::zV(Cell * Z, APL_Complex cpx)
 {
-   return Cell::is_near_zero(cpx.imag()) ? ComplexCell::zV(Z, cpx.real())
-                                   : ComplexCell::zC(Z, cpx);
+   return cpx.imag() == 0.0 ? ComplexCell::zV(Z, cpx.real())
+                            : ComplexCell::zC(Z, cpx);
 }
 //──────────────────────────────────────────────────────────────────────────
 ErrorCode
 ComplexCell::zV(Cell * Z, APL_Float real, APL_Float imag)
 {
-   return Cell::is_near_zero(imag) ? ComplexCell::zV(Z, real)
-                             : ComplexCell::zC(Z, real, imag);
+   return imag == 0.0 ? ComplexCell::zV(Z, real)
+                      : ComplexCell::zC(Z, real, imag);
 }
 //════════════════════════════════════════════════════════════════════════════
 

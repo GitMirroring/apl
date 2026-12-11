@@ -27,6 +27,7 @@
 #include "Bif_F12_TAKE_DROP.hh"
 #include "DerivedFunction.hh"
 #include "IndexExpr.hh"
+#include "InputFile.hh"
 #include "Prefix.hh"
 #include "StateIndicator.hh"
 #include "UserFunction.hh"
@@ -3788,6 +3789,20 @@ const StateIndicator * caller = Workspace::SI_top();
        caller->get_safe_execution_depth())
       {
         MORE_ERROR() << "55 ⎕CR B is only allowed in immediate execution";
+        DOMAIN_ERROR;
+      }
+
+   // 55 ⎕CR is only allowed in the )LOAD of a workspace written by )DUMP.
+   // The structured variables that it reads are then those in the file, and
+   // changing them means hand-editing the file. Elsewhere they could be
+   // changed by ordinary assignments and 55 ⎕CR would have to defend against
+   // every conceivable forgery.
+   //
+   if (InputFile::current_file() == 0 ||
+       !InputFile::current_file()->copy_filter.loading)
+      {
+        MORE_ERROR() << "55 ⎕CR B is only allowed in the )LOAD of a"
+                        " workspace written by )DUMP";
         DOMAIN_ERROR;
       }
 

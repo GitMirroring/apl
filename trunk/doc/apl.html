@@ -76,7 +76,7 @@ Next: <a href="#Installing-and-Starting-GNU-APL" accesskey="n" rel="next">Instal
 </div>
 <span id="GNU-APL-Reference-Manual"></span><h1 class="top">GNU APL Reference Manual</h1>
 
-<p>December 4, 2026.
+<p>December 11, 2026.
 This manual briefly documents GNU APL, an interpreter for APL as described
 in ISO standard 13751, aka. &quot;Programming Language APL, Extended&quot;.
 </p>
@@ -6913,7 +6913,11 @@ K
       oldest entry returns (e.g. after →⎕LC), then its result is the result
       of <b>55 ⎕CR</b>. The variables in <b>B</b> are not erased.
 
-<p><b>55 ⎕CR</b> is only allowed in immediate execution. Every entry must
+<p><b>55 ⎕CR</b> is only allowed in immediate execution, and only in a
+      workspace file written by )DUMP while it is being )LOADed (where it
+      restores the )SI). Elsewhere, the variables in <b>B</b> could have been
+      changed after <b>54 ⎕CR</b>; changing them in the file is, like any other
+      change of a dumped workspace file, at the user&rsquo;s own risk. Every entry must
       be one of a defined function (or operator), of a lambda, of ⍎, or of
       a macro (e.g. of the <b>¨</b> in <b>F¨B</b>). A native function that an
       entry uses is found by its name, like a defined function. A function
@@ -6956,13 +6960,13 @@ K
 DOMAIN ERROR
 FOO[2]  Z←K÷D
           ^^
-      T←54 ⎕CR 1
-      )SIC
-      55 ⎕CR T
+      )DUMP FOO_WS
+      )CLEAR
+      )LOAD FOO_WS
       )SIS
 FOO[2]  Z←K÷D
           ^^
-*  55 ⎕CR T
+*  FOO 2 3
    ^
       D←5
       →⎕LC
