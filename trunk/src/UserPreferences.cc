@@ -1867,7 +1867,9 @@ int file_profile = 0;   // the current profile in the preferences file
                    d+80, d+81, d+82, d+83, d+84, d+85, d+86, d+87, d+88, d+89,
                    d+90, d+91, d+92, d+93, d+94, d+95, d+96, d+97, d+98, d+99);
 
-         if (count < 2)
+         // NO-XMODMAP is the only option that can be given without a value
+         //
+         if (count < 2 && !(count == 1 && !strcasecmp(opt, "NO-XMODMAP")))
             {
               CERR << "bad tag or value at line " << line
                    << " of config file " << filename << " (ignored)" << endl;
@@ -2245,9 +2247,9 @@ int file_profile = 0;   // the current profile in the preferences file
               keyboard_layout_file = UTF8_string(arg);
             }
          else if (!strcasecmp(opt, "NO-XMODMAP"))
-              {
-                no_xmodmap = true;
-              }
+            {
+              no_xmodmap = !no;   // NO-XMODMAP [ YES | NO ], default YES
+            }
          else if (!strcasecmp(opt, "CONTROL-Ds-TO-EXIT"))
             {
               control_Ds_to_exit = atoi(arg);

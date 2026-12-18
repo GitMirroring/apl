@@ -21,6 +21,8 @@
 /** @file
 */
 
+#include <limits>
+
 #include "Quad_PLOT.hh"
 #include "Plot_data.hh"
 #include "Plot_line_properties.hh"
@@ -125,8 +127,10 @@ tile_raw(double grid, double pixels, double delta)
 double tile = (grid <= pixels) ? (grid / pixels) * delta
                                 : grid * (delta / pixels);
 
-   // the smallest positive double if delta is only a few of them
-   if (tile == 0.0 && delta > 0.0)   tile = DBL_TRUE_MIN;
+   // the smallest positive double if delta is only a few of them.
+   // NOTE: not DBL_TRUE_MIN, which requires C++17 (g++ 10 defaults to C++14)
+   if (tile == 0.0 && delta > 0.0)
+      tile = std::numeric_limits<double>::denorm_min();
    return tile;
 }
 //────────────────────────────────────────────────────────────────────────────
